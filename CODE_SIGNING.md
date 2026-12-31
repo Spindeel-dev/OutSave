@@ -12,7 +12,7 @@ Only files built from this repository by GitHub Actions ([build.yml](.github/wor
 
 ## Team
 
-- Authors, reviewers and approvers: [@danieelv8-dev](https://github.com/danieelv8-dev)
+- Authors, reviewers and approvers: [@Spindeel-dev](https://github.com/Spindeel-dev)
 
 Changes from anyone else are reviewed before they are merged. Everyone on the team uses two-factor sign-in for GitHub and SignPath.
 
