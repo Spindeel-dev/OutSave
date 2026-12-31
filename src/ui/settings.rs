@@ -1,7 +1,7 @@
 //! Ustawienia: zakładki z panelami, zapis dopiero przyciskiem "Zapisz zmiany".
 use super::{size_text, status::meter, style::*, sys, widgets::*, State, Window};
 use crate::{
-    discord,
+    discord, update,
     config::{self, Clean, Config, Corner, Key, LENGTHS},
     games::GAMES,
     i18n::{t, tf, LANGS},
@@ -166,6 +166,46 @@ impl Window {
         });
         ui.add_space(18.0);
         let default = Config { folder: self.cfg.folder.clone(), jezyk: self.cfg.jezyk.clone(), gry: self.cfg.gry.clone(), inne_gry: self.cfg.inne_gry.clone(), discord_id: self.cfg.discord_id.clone(), ..Default::default() };
+        if !sys::from_store() {
+            let get = |f: fn(&crate::telemetry::Telemetry) -> &std::sync::atomic::AtomicU32| sys::telemetry().map_or(0, |t| f(t).load(std::sync::atomic::Ordering::Relaxed));
+            let (state, new, rec) = (get(|t| &t.update), update::Version::unpack(get(|t| &t.update_version)).to_string(), get(|t| &t.rec) != 0);
+            section(ui, icon::ARROWS_CLOCKWISE, t("Updates"), None, |ui| {
+                toggle_row(ui, t("Update automatically"), t("Asks GitHub for a new version twice a day and installs it when you aren't playing."), &mut self.cfg.aktualizacje);
+                let about = match state {
+                    update::CHECKING => t("Checking...").to_string(),
+                    update::DOWNLOADING => tf("Downloading {0}...", &[new.clone()]),
+                    update::READY if rec => tf("Version {0} is ready. Stop the recording first.", &[new.clone()]),
+                    update::READY => tf("Version {0} is ready. ReClip restarts in a few seconds.", &[new.clone()]),
+                    update::AVAILABLE => tf("Version {0} is available. This copy has no installer, so download it yourself.", &[new.clone()]),
+                    update::NEWEST => t("You have the newest version.").to_string(),
+                    update::FAILED => t("Couldn't check. Are you online?").to_string(),
+                    _ => String::new(),
+                };
+                row(ui, &format!("ReClip {}", env!("CARGO_PKG_VERSION")), if matches!(state, update::READY | update::AVAILABLE) { &about } else { "" }, |ui| match state {
+                    update::READY => {
+                        if secondary(ui, icon::DOWNLOAD_SIMPLE, t("Update now"), !rec).clicked() {
+                            sys::command(sys::Command::Update);
+                        }
+                    }
+                    update::AVAILABLE => {
+                        if secondary(ui, icon::ARROW_SQUARE_OUT, t("Open website"), true).clicked() {
+                            sys::open(std::path::Path::new(update::PAGE));
+                        }
+                    }
+                    _ => {
+                        let free = self.state.0 != State::Off && !matches!(state, update::CHECKING | update::DOWNLOADING);
+                        if secondary(ui, "", t("Check now"), free).clicked() {
+                            sys::command(sys::Command::CheckUpdate);
+                        }
+                        if !about.is_empty() {
+                            ui.add_space(10.0);
+                            ui.label(RichText::new(&about).size(14.0).color(MUTED));
+                        }
+                    }
+                });
+            });
+            ui.add_space(18.0);
+        }
         section(ui, icon::LIFEBUOY, t("Help"), None, |ui| {
             row(ui, t("Recording test"), t("Records the screen for 8 s and shows whether video and audio work."), |ui| {
                 if secondary(ui, icon::PLAY, t("Run test"), true).clicked() {
@@ -182,8 +222,8 @@ impl Window {
                     self.cfg = default;
                 }
             });
-            row(ui, &format!("ReClip {}", env!("CARGO_PKG_VERSION")), "", |ui| {
-                if secondary(ui, "", t("Quit ReClip"), self.state.0 != State::Off).clicked() {
+            row(ui, t("Quit ReClip"), t("Stops recording and closes ReClip completely."), |ui| {
+                if secondary(ui, "", t("Quit"), self.state.0 != State::Off).clicked() {
                     sys::command(sys::Command::Quit);
                 }
             });

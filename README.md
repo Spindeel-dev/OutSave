@@ -17,7 +17,10 @@ Languages: English, Svenska, Deutsch, Espanol, Polski. Change it in **Settings >
 
 The whole monitor with the game is recorded, so alt-tabbing shows your desktop in the clip.
 Deleted clips wait in the Trash for 30 days, then they are removed for good.
-Clips stay on your drive. ReClip never connects to the internet itself ([privacy policy](PRIVACY.md)).
+Clips stay on your drive. ReClip goes online only to look for updates ([privacy policy](PRIVACY.md)).
+
+ReClip updates itself when you aren't playing. Turn it off or check by hand in **Settings > General > Updates**.
+The portable version only tells you about a new version.
 
 To uninstall, open **Windows Settings > Apps > ReClip**. Your clips stay.
 
@@ -75,6 +78,7 @@ Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store p
 | `src/win/app.rs`, `overlay.rs`, `shell.rs` and `src/toast.rs` | tray, shortcut, Windows integration |
 | `src/discord.rs`, `src/win/discord.rs` | status on the Discord profile |
 | `src/deck.rs`, `src/bin/streamdeck.rs`, `packaging/streamdeck/` | Stream Deck plugin |
+| `src/update.rs`, `src/win/update.rs` | automatic updates |
 | `src/win/store_app.rs` | Microsoft Store version |
 | `packaging/` | installer, Store package, license list |
 | `assets/` | logo, icons and the Onest font (OFL license) |

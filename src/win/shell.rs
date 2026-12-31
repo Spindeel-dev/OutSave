@@ -89,6 +89,24 @@ pub fn stream_deck() -> (bool, Option<PathBuf>) {
     let file = std::env::current_exe().ok().map(|e| e.with_file_name("ReClip.streamDeckPlugin")).filter(|p| p.exists());
     (app, file)
 }
+/// Wersję ze Sklepu aktualizuje Sklep.
+pub fn from_store() -> bool {
+    store_app::packaged()
+}
+/// Czy otwarte jest okno programu.
+pub fn window_open() -> bool {
+    unsafe { FindWindowW(None, w!("ReClip")) }.is_ok_and(|h| window_info(h).is_some_and(|i| i.exe.to_lowercase().starts_with("reclip")))
+}
+/// Ile sekund nikt nie ruszał myszy ani klawiatury.
+pub fn away_seconds() -> u32 {
+    let mut i = windows::Win32::UI::Input::KeyboardAndMouse::LASTINPUTINFO { cbSize: size_of::<windows::Win32::UI::Input::KeyboardAndMouse::LASTINPUTINFO>() as u32, dwTime: 0 };
+    unsafe {
+        if !windows::Win32::UI::Input::KeyboardAndMouse::GetLastInputInfo(&mut i).as_bool() {
+            return 0;
+        }
+        windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(i.dwTime) / 1000
+    }
+}
 pub fn show_log() {
     run("notepad.exe", Some(&format!("\"{}\"", store_app::real_log_path().display())));
 }
@@ -475,7 +493,7 @@ pub fn free_space(dir: &Path) -> Option<u64> {
 
 /// Pamięć wspólna ze statystykami. Nagrywarka ją tworzy, okno tylko otwiera.
 fn map_telemetry(create: bool) -> Option<&'static Telemetry> {
-    const NAME: PCWSTR = w!("Local\\Reclip.statystyki.5");
+    const NAME: PCWSTR = w!("Local\\Reclip.statystyki.6");
     let size = size_of::<Telemetry>();
     unsafe {
         let h = if create {

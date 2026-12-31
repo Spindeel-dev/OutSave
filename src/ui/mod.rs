@@ -447,7 +447,9 @@ impl Window {
         ui.add_space(22.0);
 
         let n = self.library.counts();
-        let bottom = full.bottom() - 116.0;
+        use std::sync::atomic::Ordering::Relaxed;
+        let ready = sys::telemetry().filter(|t| t.update.load(Relaxed) == crate::update::READY && t.rec.load(Relaxed) == 0).map(|t| crate::update::Version::unpack(t.update_version.load(Relaxed)));
+        let bottom = full.bottom() - if ready.is_some() { 166.0 } else { 116.0 };
         if !n.games.is_empty() {
             ui.horizontal(|ui| {
                 ui.add_space(15.0);
@@ -470,6 +472,12 @@ impl Window {
         }
 
         let mut b = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(full.left(), bottom), full.max)).id_salt("bottom"));
+        if let Some(v) = ready {
+            if nav(&mut b, Mark::Icon(icon::DOWNLOAD_SIMPLE), &tf("Update to {0}", &[v.to_string()]), true).clicked() {
+                sys::command(sys::Command::Update);
+            }
+            b.add_space(8.0);
+        }
         let limit = self.saved.limit_gb as u64 * 1_000_000_000;
         let part = n.bytes as f32 / limit as f32;
         let (r, resp) = b.allocate_exact_size(vec2(full.width(), 44.0), Sense::click());

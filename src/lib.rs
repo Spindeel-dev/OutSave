@@ -18,6 +18,7 @@ pub mod telemetry;
 pub mod timeline;
 pub mod toast;
 pub mod ui;
+pub mod update;
 pub mod yuv;
 #[cfg(windows)]
 pub mod win;

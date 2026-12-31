@@ -71,10 +71,18 @@ Name: "{autodesktop}\ReClip"; Filename: "{app}\reclip.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\reclip.exe"; Description: "{cm:LaunchProgram,ReClip}"; Flags: nowait postinstall skipifsilent
+; ReClip updates itself by running this setup silently, so it has to be started again.
+Filename: "{app}\reclip.exe"; Parameters: "--tlo"; Flags: nowait; Check: UpdateMode('tray')
+Filename: "{app}\reclip.exe"; Flags: nowait; Check: UpdateMode('window')
 
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+function UpdateMode(Mode: String): Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:UPDATE|}') = Mode);
+end;
 
 { ReClip finishes a running recording before it exits. }
 procedure CloseReClip;
@@ -108,6 +116,7 @@ begin
     Settings := ExpandConstant('{userappdata}\Reclip');
     Data := ExpandConstant('{localappdata}\Reclip');
     DelTree(Data + '\buffer', True, True, True);
+    DelTree(Data + '\update', True, True, True);
     if SuppressibleMsgBox(CustomMessage('RemoveSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     begin
       { Only files ReClip made: someone may keep clips in the same folder. }

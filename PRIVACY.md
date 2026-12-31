@@ -1,9 +1,9 @@
 # ReClip privacy policy
 
-Last updated: 30 December 2026
+Last updated: 1 January 2027
 
 ReClip records your screen, game sound and, if you turn it on, your microphone and Discord.
-**Your recordings stay on your PC. ReClip has no accounts, ads or analytics, and never connects to the internet itself.**
+**Your recordings stay on your PC. ReClip has no accounts, ads or analytics. It goes online only to look for updates, and you can turn that off.**
 
 ## What is saved on your PC
 
@@ -15,6 +15,14 @@ ReClip records your screen, game sound and, if you turn it on, your microphone a
 ## What ReClip looks at
 
 ReClip reads the names and window titles of open programs to notice when a game starts. This is not sent anywhere, except for the game's name if you turn on the Discord profile.
+
+## Updates (on by default)
+
+ReClip asks GitHub twice a day whether there is a new version, downloads it from ReClip's GitHub page and installs it when you aren't playing.
+GitHub then sees your IP address and your ReClip version, as with any download, under
+[GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Nothing else is sent.
+Turn it off in **Settings > General > Updates**. ReClip then goes online only when you press **Check now**.
+The Microsoft Store version is updated by the Store and never does this.
 
 ## Discord profile (off by default)
 

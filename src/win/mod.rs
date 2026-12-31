@@ -11,6 +11,7 @@ pub mod shell;
 pub mod sound;
 pub mod store_app;
 pub mod transcode;
+pub mod update;
 
 use std::{io::Write, path::PathBuf, sync::{Mutex, OnceLock}};
 use windows::{

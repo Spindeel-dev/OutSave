@@ -36,6 +36,9 @@ pub struct Telemetry {
     pub failed: AtomicU32,
     /// Połączenie z Discordem, stałe z `discord`.
     pub discord: AtomicU32,
+    /// Stałe z `update` i numer nowej wersji.
+    pub update: AtomicU32,
+    pub update_version: AtomicU32,
 }
 
 impl Telemetry {

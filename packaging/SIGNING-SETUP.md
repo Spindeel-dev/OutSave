@@ -8,7 +8,7 @@ Everything in the repository is ready. These steps need your own accounts.
 2. Create a **public** repository called `ReClip` and push this folder. Check that `.github/workflows/build.yml` is there.
 3. Check that `CODE_SIGNING.md` lists everyone on the team.
 4. Wait for the green check under **Actions**, then make the first release:
-   `git tag v0.7.3` and `git push origin v0.7.3`. It is published unsigned.
+   `git tag v0.7.4` and `git push origin v0.7.4`. It is published unsigned.
 5. Install that release and make sure recording works. SignPath only accepts projects that are already released.
 
 ## 2. Apply

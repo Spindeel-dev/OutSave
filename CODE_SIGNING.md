@@ -18,14 +18,16 @@ Changes from anyone else are reviewed before they are merged. Everyone on the te
 
 ## Privacy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user
-or the person installing or operating it. ReClip itself doesn't connect to the internet. The Discord profile status is off until you turn it on;
+Apart from looking for updates, this program will not transfer any information to other networked systems unless specifically requested
+by the user or the person installing or operating it. ReClip gets updates from its GitHub page. This is on by default and can be turned off
+in **Settings > General > Updates**. The Discord profile status is off until you turn it on;
 ReClip then passes it to the Discord app on your PC. See the [privacy policy](PRIVACY.md).
 
 ## Changes to your system
 
 - The installer copies ReClip to `%LOCALAPPDATA%\Programs\ReClip` and adds a Start menu shortcut. It doesn't need administrator rights.
 - ReClip starts with Windows only if you turn that on in **Settings > General**.
+- Updates are downloaded to `%LOCALAPPDATA%\Reclip\update`, checked against the SHA-256 that GitHub lists for the release, and installed the same way as the first time.
 - Settings are kept in `%APPDATA%\Reclip`, the replay buffer, thumbnails and log in `%LOCALAPPDATA%\Reclip`.
 
 Uninstall in **Windows Settings > Apps > ReClip**. It removes the program and the startup entry, and asks about your settings. Clips stay.

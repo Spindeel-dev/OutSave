@@ -18,6 +18,9 @@ pub enum Command {
     Sound = 11,
     Shot = 12,
     Show = 13,
+    /// Instaluje pobraną wersję i otwiera ją z oknem.
+    Update = 14,
+    CheckUpdate = 15,
 }
 
 /// Nagrywarka trzyma stan w tytule swojego ukrytego okna: "litera|opis".
@@ -75,6 +78,10 @@ mod fake {
         t.hardware.store(1, Relaxed);
         t.cpu.store(13, Relaxed);
         t.mic_open.store(1, Relaxed);
+        if let Some(s) = std::env::var("RECLIP_UPDATE").ok().and_then(|s| s.parse().ok()) {
+            t.update.store(s, Relaxed);
+            t.update_version.store(crate::update::Version(0, 8, 0).pack(), Relaxed);
+        }
         t.discord.store(crate::discord::CONNECTED, Relaxed);
         t.peak_game.store(9000 + ((c * 9.0).sin() * 5000.0) as u32, Relaxed);
         t.peak_mic.store(4500 + ((c * 7.0).sin() * 2000.0) as u32, Relaxed);
@@ -238,6 +245,9 @@ mod fake {
     pub fn set_autostart(_: bool, _: bool) {}
     pub fn self_test() {}
     pub fn show_log() {}
+    pub fn from_store() -> bool {
+        false
+    }
     pub fn stream_deck() -> (bool, Option<PathBuf>) {
         (std::env::var_os("RECLIP_NO_DECK").is_none(), Some("ReClip.streamDeckPlugin".into()))
     }

@@ -145,6 +145,9 @@ pub struct Config {
     pub profil_gra: bool,
     pub discord_id: String,
 
+    /// Sprawdzanie GitHuba i instalowanie nowych wersji bez pytania.
+    pub aktualizacje: bool,
+
     pub grupuj: bool,
     pub czyszczenie: bool,
     pub kiedy_czyscic: Clean,
@@ -206,6 +209,7 @@ impl Default for Config {
             profil_discord: false,
             profil_gra: true,
             discord_id: String::new(),
+            aktualizacje: true,
             grupuj: true,
             // Kasowanie plików włącza dopiero użytkownik.
             czyszczenie: false,

@@ -3,6 +3,7 @@ use crate::i18n::{self, t, tf};
 use super::{audio::Controls, capture::Target, config_path, engine::{self, Engine}, local_time, log, log_path, now, shell::{self, clips_folder}, wide};
 use super::{discord::Presence, overlay::{Overlay, Place}};
 use crate::discord::Activity;
+use crate::update::{self as upd, Release};
 use crate::toast::{Mark, Toast, GREY, RED};
 use egui_phosphor::regular as icon;
 use crate::{config::{self, Config, Key}, record::{self, Msg}, store, ui::sys::Command, TICKS_PER_SEC};
@@ -31,6 +32,7 @@ const WM_TRAY: u32 = WM_APP + 1;
 const WM_SAVED: u32 = WM_APP + 2;
 const BALLOON_CLICK: u32 = WM_USER + 5;
 const WM_CLEANED: u32 = WM_APP + 3;
+const WM_UPDATE: u32 = WM_APP + 4;
 /// Co tyle sprawdzamy kosz, limit i wolne miejsce.
 const CLEAN_EVERY: i64 = 15 * 60 * TICKS_PER_SEC;
 
@@ -93,6 +95,10 @@ struct App {
     presence: Presence,
     /// Co jest pokazane na Discordzie i od kiedy.
     session: (String, u64),
+    /// Następne sprawdzenie GitHuba i pobrana nowsza wersja.
+    update_at: i64,
+    checking: bool,
+    update: Option<Release>,
 }
 
 struct Cleaned {
@@ -238,6 +244,10 @@ impl App {
             self.screenshot();
         } else if c == Command::Show as usize {
             shell::show_window();
+        } else if c == Command::Update as usize {
+            self.install_update(true);
+        } else if c == Command::CheckUpdate as usize {
+            self.check_update();
         } else if c == Command::HotkeyOff as usize {
             // Okno czeka na nowy skrót. Limit czasu na wypadek, gdyby nigdy go nie oddało.
             self.hotkey_off_until = now() + 30 * TICKS_PER_SEC;
@@ -546,6 +556,67 @@ impl App {
         self.publish();
         self.draw_overlay();
         self.show_on_discord();
+        self.keep_updated();
+    }
+
+    /// Sprawdza co 12 godzin, a instaluje dopiero wtedy, gdy nikomu to nie przeszkodzi.
+    fn keep_updated(&mut self) {
+        if !self.cfg.aktualizacje || shell::from_store() {
+            return;
+        }
+        if now() > self.update_at {
+            self.check_update();
+        }
+        let Some(r) = &self.update else { return };
+        // Bez listy gier bufor działa zawsze, więc czekamy, aż nikogo nie ma przy komputerze.
+        let quiet = self.game.is_none() && (!self.cfg.zawsze || shell::away_seconds() > 600);
+        if quiet && super::update::installed() && super::update::tried() != Some(r.version) && !shell::window_open() {
+            self.install_update(false);
+        }
+    }
+
+    fn check_update(&mut self) {
+        self.update_at = now() + 12 * 3600 * TICKS_PER_SEC;
+        if self.checking || shell::from_store() {
+            return;
+        }
+        self.checking = true;
+        let hwnd = self.hwnd.0 as isize;
+        std::thread::spawn(move || post(hwnd, WM_UPDATE, super::update::check().map_err(|e| format!("{e:#}"))));
+    }
+
+    fn update_checked(&mut self, r: Result<Option<Release>, String>) {
+        self.checking = false;
+        let state = match r {
+            Ok(None) => {
+                self.update = None;
+                upd::NEWEST
+            }
+            Ok(Some(r)) => {
+                log(&format!("update: {} is available", r.version));
+                self.update = Some(r);
+                if super::update::installed() { upd::READY } else { upd::AVAILABLE }
+            }
+            Err(e) => {
+                // Bez internetu nie ma o czym powiadamiać; spróbujemy za godzinę.
+                log(&format!("update: {e}"));
+                self.update_at = now() + 3600 * TICKS_PER_SEC;
+                if self.update.is_some() && super::update::installed() { upd::READY } else { upd::FAILED }
+            }
+        };
+        shell::own_telemetry().update.store(state, Relaxed);
+    }
+
+    fn install_update(&mut self, window: bool) {
+        if self.rec.is_some() || self.saving > 0 {
+            return;
+        }
+        let Some(r) = self.update.clone().filter(|_| super::update::installed()) else { return };
+        if let Err(e) = super::update::install(&r, window) {
+            log(&format!("update: {e:#}"));
+            self.update = None;
+            shell::own_telemetry().update.store(upd::FAILED, Relaxed);
+        }
     }
 
     /// Status na profilu: tylko gdy coś się nagrywa i tylko za zgodą z ustawień.
@@ -810,6 +881,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let s = *Box::from_raw(lp.0 as *mut Saved);
             with(|a| a.saved(s));
         }
+        WM_UPDATE => {
+            let r = *Box::from_raw(lp.0 as *mut Result<Option<Release>, String>);
+            with(|a| a.update_checked(r));
+        }
         WM_TRAY => match lp.0 as u32 {
             WM_LBUTTONUP => shell::show_window(),
             WM_RBUTTONUP => menu(hwnd),
@@ -899,12 +974,18 @@ pub fn run(open_window: bool) -> Result<bool> {
             low_disk: false,
             presence: Default::default(),
             session: Default::default(),
+            update_at: now() + 30 * TICKS_PER_SEC,
+            checking: false,
+            update: None,
         };
         app.notify(NIM_ADD, None);
         let background = app.cfg.start_w_tle;
         match bad {
             Some(e) => app.balloon(t("Settings have an error"), &tf("{0}. Using defaults.", &[format!("{e}")]), true),
             None => app.tick(),
+        }
+        if super::update::finished() {
+            app.balloon(t("ReClip was updated"), &tf("Version {0} is running.", &[env!("CARGO_PKG_VERSION").into()]), false);
         }
         app.publish();
         APP.with(|a| *a.borrow_mut() = Some(app));
