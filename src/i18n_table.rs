@@ -439,4 +439,6 @@ pub const TABLE: &[(&str, [&str; 4])] = &[
     ("Screen recording paused", ["Skärminspelning pausad", "Bildschirmaufnahme pausiert", "Grabación de pantalla en pausa", "Nagrywanie ekranu wstrzymane"]),
     ("Recording the screen", ["Spelar in skärmen", "Nimmt den Bildschirm auf", "Grabando la pantalla", "Nagrywa ekran"]),
     ("Replay buffer: {0}", ["Reprisbuffert: {0}", "Wiedergabepuffer: {0}", "Búfer de repetición: {0}", "Bufor powtórek: {0}"]),
+    ("Windows keeps F12 for itself, add Ctrl or Alt", ["Windows reserverar F12, lägg till Ctrl eller Alt", "Windows reserviert F12, füge Strg oder Alt hinzu", "Windows se reserva F12, añade Ctrl o Alt", "Windows rezerwuje F12, dodaj Ctrl lub Alt"]),
+    ("Still recording the screen", ["Skärmen spelas fortfarande in", "Bildschirm wird noch aufgenommen", "La pantalla se sigue grabando", "Ekran nadal się nagrywa"]),
 ];

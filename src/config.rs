@@ -1,8 +1,8 @@
-use crate::{discord, games, i18n::tf};
+use crate::{discord, games, i18n::{t, tf}};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 /// Długości do wyboru w oknie programu.
 pub const LENGTHS: [(u32, &str); 7] =
     [(15, "15 s"), (30, "30 s"), (60, "1 min"), (120, "2 min"), (300, "5 min"), (600, "10 min"), (1200, "20 min")];
@@ -190,10 +190,10 @@ impl Default for Config {
             skrot_start: "F9".into(),
             skrot_stop: "F10".into(),
             skrot_pauza: "F7".into(),
-            skrot_zrzut: "F12".into(),
+            skrot_zrzut: "Ctrl+F12".into(),
             skrot_mikrofon: "Ctrl+M".into(),
             skrot_dzwiek: "Ctrl+G".into(),
-            skrot_nakladka: "Alt+Z".into(),
+            skrot_nakladka: "Ctrl+F11".into(),
             skrot_biblioteka: "Ctrl+B".into(),
             nakladka: true,
             pozycja_nakladki: Corner::PrawyGorny,
@@ -241,6 +241,19 @@ fn migrate(t: &mut toml::Table) {
                 t.remove("skrot");
             } else {
                 free_keys(t, &key);
+            }
+        }
+        // Do wersji 4 domyślne były F12 (zastrzeżony przez Windows) i Alt+Z (nakładka NVIDIA).
+        if v.as_integer() < Some(5) {
+            for (field, old) in [("skrot_zrzut", "F12"), ("skrot_nakladka", "Alt+Z")] {
+                if t.get(field).and_then(|a| a.as_str()).is_some_and(|k| k.eq_ignore_ascii_case(old)) {
+                    t.remove(field);
+                    let new = Config::default().key(Key::ALL.into_iter().find(|k| k.field() == field).unwrap()).to_string();
+                    let taken = Key::ALL.into_iter().any(|k| t.get(k.field()).and_then(|a| a.as_str()).is_some_and(|x| same_key(x, &new)));
+                    if taken {
+                        t.insert(field.into(), "".into());
+                    }
+                }
             }
         }
         return;
@@ -471,6 +484,9 @@ pub fn parse_hotkey(s: &str) -> Result<Hotkey> {
     if mods & !4 == 0 && vk < 0x60 && (0x30..=0x5A).contains(&vk) {
         bail!("{}", tf("the shortcut \"{0}\" would block normal typing, add Ctrl or Alt", &[s.into()]));
     }
+    if vk == 0x7B && mods & !4 == 0 {
+        bail!("{}", t("Windows keeps F12 for itself, add Ctrl or Alt"));
+    }
     Ok(Hotkey { mods, vk })
 }
 
@@ -545,6 +561,10 @@ mod tests {
         assert_eq!(keys("wersja = 3\nskrot = \"F9\""), k("F8", "F9", "F10"));
         assert_eq!(keys("wersja = 3\nskrot = \"F10\""), k("F10", "F9", ""));
         assert_eq!(keys("skrot = \"f9\""), k("f9", "", "F10"));
+        let new = |s: &str| { let c = Config::parse(s).unwrap(); (c.skrot_zrzut, c.skrot_nakladka) };
+        assert_eq!(new("wersja = 4\nskrot_zrzut = \"F12\"\nskrot_nakladka = \"Alt+Z\""), ("Ctrl+F12".into(), "Ctrl+F11".into()));
+        assert_eq!(new("wersja = 4\nskrot = \"Ctrl+F12\"\nskrot_zrzut = \"F12\"\nskrot_nakladka = \"Alt+X\""), ("".into(), "Alt+X".into()));
+        assert!(parse_hotkey("F12").is_err() && parse_hotkey("Shift+F12").is_err() && parse_hotkey("Alt+F12").is_ok());
         assert_eq!(keys("wersja = 4\nskrot = \"F9\"\nskrot_start = \"\""), k("F9", "", "F10"));
     }
 

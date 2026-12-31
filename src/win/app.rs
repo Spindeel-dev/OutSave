@@ -81,6 +81,8 @@ struct App {
     /// Zmiana ustawień w trakcie nagrania ekranu czeka na jego koniec.
     restart_later: bool,
     keys_on: Vec<Key>,
+    /// Zajęte skróty, o których już powiedzieliśmy.
+    keys_busy: Vec<String>,
     overlay: Option<Overlay>,
     overlay_on: bool,
     presents: (i64, u32),
@@ -312,10 +314,10 @@ impl App {
             // Zajętego skrótu nie próbujemy co sekundę: zostaje na liście aż do zmiany stanu.
             self.keys_on.push(k);
             if unsafe { RegisterHotKey(Some(self.hwnd), k as i32 + 1, HOT_KEY_MODIFIERS(h.mods) | MOD_NOREPEAT, h.vk) }.is_err() {
-                if k.everywhere() {
-                    self.balloon(t("Shortcut in use"), &tf("{0} is used by another app. Change it in settings.", &[text]), true);
-                } else {
-                    log(&format!("shortcut {text} is used by another app"));
+                // Skróty wracają przy każdym przełączeniu okna, a jedno powiadomienie wystarczy.
+                if !self.keys_busy.contains(&text) {
+                    self.balloon(t("Shortcut in use"), &tf("{0} is used by another app. Change it in settings.", &[text.clone()]), true);
+                    self.keys_busy.push(text);
                 }
             }
         }
@@ -394,6 +396,7 @@ impl App {
             post(hwnd, WM_SAVED, Saved { screen: true, result: result.map_err(|e| format!("{e:#}")) });
         });
         self.rec = Some(Recording { tx, started: now(), paused: 0, pause_from: None });
+        log("screen recording started");
         let stop = self.cfg.key(Key::Stop).to_string();
         let sub = if stop.is_empty() { String::new() } else { tf("{0} stops recording", &[stop]) };
         self.flash(t("Screen recording started"), &sub, Mark::Icon(icon::RECORD));
@@ -420,6 +423,7 @@ impl App {
 
     fn stop_recording(&mut self) {
         let Some(r) = self.rec.take() else { return };
+        log(&format!("screen recording stopped after {} s", r.seconds()));
         // Bufor dalej wysyła pakiety jeszcze przez chwilę, żeby doszła końcówka dźwięku.
         let _ = r.tx.send(Msg::Finish);
         self.beep();
@@ -591,6 +595,10 @@ impl App {
                     log("game closed");
                     if !recording {
                         self.stop();
+                    } else {
+                        let stop = self.cfg.key(Key::Stop).to_string();
+                        let sub = if stop.is_empty() { String::new() } else { tf("{0} stops recording", &[stop]) };
+                        self.toast(t("Still recording the screen"), &sub, Mark::Icon(icon::RECORD));
                     }
                     self.game = None;
                     self.controls.game_pid.store(0, Relaxed);
@@ -881,6 +889,7 @@ pub fn run(open_window: bool) -> Result<bool> {
             rec: None,
             restart_later: false,
             keys_on: vec![],
+            keys_busy: vec![],
             overlay: None,
             overlay_on: true,
             presents: (0, 0),
