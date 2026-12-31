@@ -1,0 +1,89 @@
+# ReClip
+
+Instant replay recorder for games on Windows 10 (1803+) and 11, written in Rust.
+It keeps the last moments of your game in a buffer and saves them to MP4 when you press a shortcut.
+
+## Getting started
+
+1. Download `ReClip-Setup.exe` from **Releases** and run it, or unpack `ReClip-portable.zip` and run `reclip.exe`.
+   An older version running in the background is closed and its settings are kept.
+2. Open **Settings > General > Run test**. After 8 seconds you see the graphics card, the encoder and a test clip.
+3. Press **F8** in a game. The clip shows up in **Library**. **F9** starts and **F10** stops a screen recording of any length.
+
+Closing the window does not stop recording (change it in **Settings > General**). Quit there or from the tray icon
+(color = recording, gray = waiting).
+
+Languages: English, Svenska, Deutsch, Espanol, Polski. Change it in **Settings > General**.
+
+The whole monitor with the game is recorded, so alt-tabbing shows your desktop in the clip.
+Deleted clips wait in the Trash for 30 days, then they are removed for good.
+Clips stay on your drive. ReClip never connects to the internet itself ([privacy policy](PRIVACY.md)).
+
+To uninstall, open **Windows Settings > Apps > ReClip**. Your clips stay.
+
+## Discord and Stream Deck
+
+**Settings > Integrations** has both.
+
+- **Discord profile** shows ReClip, the game and the time on your profile while recording. Off until you turn it on.
+  The name and icon come from the ReClip app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
+  the icon is `assets/discord-logo.png`). If you publish a changed version of ReClip, create your own app and use its ID.
+- **Stream Deck** installs `ReClip.streamDeckPlugin` with eight buttons: save clip, record screen, pause recording, pause buffer,
+  mute microphone, mute game sound, screenshot and open ReClip.
+
+## Editor shortcuts
+
+Space = play, arrows = 1 s, Shift + arrows = 1 frame, S = split, I / O = start / end of the part, Del = delete the part,
+Ctrl+Z / Ctrl+Y = undo / redo, mouse wheel = zoom the timeline. In the player: F = full screen.
+
+Audio tracks in a clip: Mix, Game and, if separate, Microphone and Discord. Per-app sound needs Windows 10 2004+.
+
+## Why it is light
+
+- Frames never leave the graphics card: DXGI Desktop Duplication -> GPU video processor (scale, cursor, NV12)
+  -> NVENC / AMF / Quick Sync. Only the compressed stream reaches RAM.
+- One minute of 1080p60 is about 120 MB. Up to 2 minutes stay in RAM, longer buffers go to
+  `%LOCALAPPDATA%\Reclip\buffer` and delete themselves.
+- Saving and simple trimming copy packets without re-encoding. Cuts in the middle, a new format or speed are encoded again.
+- The window is a separate process. Close it and its memory is freed.
+- Nothing is injected into the game.
+
+## Build
+
+Install Rust from https://rustup.rs (with the MSVC build tools), then run `cargo build --release`.
+The result is `target\release\reclip.exe`. Tests: `cargo test`.
+
+Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store package: `packaging\msix\build.ps1`
+(put the name from Partner Center in `identity.json`).
+
+## Code
+
+| File | Purpose |
+|---|---|
+| `src/ring.rs`, `src/spool.rs` | replay buffer, disk part |
+| `src/mp4.rs`, `src/h264.rs`, `src/edit.rs` | writing, reading and trimming MP4 |
+| `src/record.rs` | screen recordings written straight to a file |
+| `src/store.rs` | trash, storage limit |
+| `src/export.rs`, `src/stretch.rs`, `src/win/transcode.rs` | export: cuts, format, speed, volume |
+| `src/timeline.rs` | audio sync |
+| `src/chime.rs` | sound of a saved clip |
+| `src/i18n.rs`, `src/i18n_table.rs` | languages and texts |
+| `src/config.rs`, `src/games.rs` | settings, game detection |
+| `src/ui/` | app window |
+| `src/win/capture.rs`, `encoder.rs`, `audio.rs`, `engine.rs` | recording |
+| `src/win/player.rs`, `sound.rs` | player |
+| `src/win/app.rs`, `overlay.rs`, `shell.rs` and `src/toast.rs` | tray, shortcut, Windows integration |
+| `src/discord.rs`, `src/win/discord.rs` | status on the Discord profile |
+| `src/deck.rs`, `src/bin/streamdeck.rs`, `packaging/streamdeck/` | Stream Deck plugin |
+| `src/win/store_app.rs` | Microsoft Store version |
+| `packaging/` | installer, Store package, license list |
+| `assets/` | logo, icons and the Onest font (OFL license) |
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Releases before their approval are unsigned. Team, privacy and system changes: [code signing policy](CODE_SIGNING.md).
+
+## License
+
+[GPL-3.0-or-later](LICENSE). Components from others are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).

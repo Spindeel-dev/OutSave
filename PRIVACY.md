@@ -1,0 +1,42 @@
+# ReClip privacy policy
+
+Last updated: 30 December 2026
+
+ReClip records your screen, game sound and, if you turn it on, your microphone and Discord.
+**Your recordings stay on your PC. ReClip has no accounts, ads or analytics, and never connects to the internet itself.**
+
+## What is saved on your PC
+
+- Clips and screen recordings, in the folder chosen in Settings (by default `Videos\Reclip`).
+- A temporary replay buffer. It is overwritten all the time and only becomes a clip when you save one.
+  The whole monitor is recorded, so a clip can show your desktop or messages if you switch away from the game.
+- Settings, your list of games, favorites, thumbnails, game icons and a log for troubleshooting.
+
+## What ReClip looks at
+
+ReClip reads the names and window titles of open programs to notice when a game starts. This is not sent anywhere, except for the game's name if you turn on the Discord profile.
+
+## Discord profile (off by default)
+
+If you turn on **Settings > Integrations > Discord profile**, ReClip tells the Discord app on your PC, while it is recording:
+that ReClip is running, the length of the replay buffer or that the screen is being recorded, when you started, and the game's name
+(you can turn the name off). Discord shows this to people who can see your profile, under
+[Discord's privacy policy](https://discord.com/privacy). Turn it off and the status disappears. Clips are never sent.
+
+## Stream Deck
+
+The plugin talks only to the Stream Deck app and ReClip on your PC.
+
+## Deleting your data
+
+Delete clips in the app or in the folder itself. Clips in ReClip's Trash are removed for good after 30 days.
+The uninstaller asks whether to remove settings and thumbnails too. The Microsoft Store version removes them by itself.
+Your clips stay until you delete them.
+
+## Sharing
+
+A clip leaves your PC only if you share it yourself, in another app or website.
+
+## Contact
+
+Open an issue on ReClip's GitHub page.

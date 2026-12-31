@@ -1,0 +1,37 @@
+{
+  "Name": "ReClip",
+  "Description": "Speichert Clips, nimmt den Bildschirm auf und schaltet das Mikrofon in ReClip-Clips stumm. Benötigt ReClip auf demselben PC.",
+  "Category": "ReClip",
+  "com.reclip.recorder.save": {
+    "Name": "Clip speichern",
+    "Tooltip": "Speichert die letzten Momente aus dem Wiedergabepuffer"
+  },
+  "com.reclip.recorder.record": {
+    "Name": "Bildschirm aufnehmen",
+    "Tooltip": "Startet und stoppt eine Bildschirmaufnahme. Zeigt die Dauer."
+  },
+  "com.reclip.recorder.pause": {
+    "Name": "Bildschirmaufnahme pausieren",
+    "Tooltip": "Pausiert die laufende Aufnahme und setzt sie fort"
+  },
+  "com.reclip.recorder.buffer": {
+    "Name": "Wiedergabepuffer pausieren",
+    "Tooltip": "Schaltet den Wiedergabepuffer aus und ein"
+  },
+  "com.reclip.recorder.mic": {
+    "Name": "Mikrofon stummschalten",
+    "Tooltip": "Nur in Clips, nicht in Discord oder im Spiel"
+  },
+  "com.reclip.recorder.sound": {
+    "Name": "Spielton stummschalten",
+    "Tooltip": "Nur in Clips. Du hörst ihn weiterhin."
+  },
+  "com.reclip.recorder.screenshot": {
+    "Name": "Screenshot",
+    "Tooltip": "Speichert ein Bild des Bildschirms"
+  },
+  "com.reclip.recorder.open": {
+    "Name": "ReClip öffnen",
+    "Tooltip": "Öffnet das ReClip-Fenster oder startet ReClip"
+  }
+}

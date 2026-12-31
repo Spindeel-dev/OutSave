@@ -1,0 +1,37 @@
+{
+  "Name": "ReClip",
+  "Description": "Guarda clips, graba la pantalla y silencia el micrófono en los clips de ReClip. Necesita ReClip en el mismo PC.",
+  "Category": "ReClip",
+  "com.reclip.recorder.save": {
+    "Name": "Guardar clip",
+    "Tooltip": "Guarda los últimos momentos del búfer de repetición"
+  },
+  "com.reclip.recorder.record": {
+    "Name": "Grabar pantalla",
+    "Tooltip": "Inicia y detiene una grabación de pantalla. Muestra su duración."
+  },
+  "com.reclip.recorder.pause": {
+    "Name": "Pausar grabación de pantalla",
+    "Tooltip": "Pausa y reanuda la grabación en curso"
+  },
+  "com.reclip.recorder.buffer": {
+    "Name": "Pausar búfer de repetición",
+    "Tooltip": "Apaga y enciende el búfer de repetición"
+  },
+  "com.reclip.recorder.mic": {
+    "Name": "Silenciar micrófono",
+    "Tooltip": "Solo en los clips, no en Discord ni en el juego"
+  },
+  "com.reclip.recorder.sound": {
+    "Name": "Silenciar sonido del juego",
+    "Tooltip": "Solo en los clips. Tú lo sigues oyendo."
+  },
+  "com.reclip.recorder.screenshot": {
+    "Name": "Captura de pantalla",
+    "Tooltip": "Guarda una imagen de la pantalla"
+  },
+  "com.reclip.recorder.open": {
+    "Name": "Abrir ReClip",
+    "Tooltip": "Abre la ventana de ReClip o inicia ReClip"
+  }
+}

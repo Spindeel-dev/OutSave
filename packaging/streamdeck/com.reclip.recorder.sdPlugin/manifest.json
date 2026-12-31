@@ -1,0 +1,212 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.reclip.recorder",
+  "Name": "ReClip",
+  "Version": "0.7.2.0",
+  "Author": "ReClip open source project",
+  "Description": "Save clips, record the screen and mute your microphone in ReClip clips. Needs ReClip on the same PC.",
+  "Category": "ReClip",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "CodePath": "reclip-streamdeck.exe",
+  "CodePathWin": "reclip-streamdeck.exe",
+  "Actions": [
+    {
+      "UUID": "com.reclip.recorder.save",
+      "Name": "Save clip",
+      "Tooltip": "Saves the last moments of the replay buffer",
+      "Icon": "imgs/list-save",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/save",
+          "Name": "Save",
+          "Title": "Save",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.record",
+      "Name": "Record screen",
+      "Tooltip": "Starts and stops a screen recording. Shows its time.",
+      "Icon": "imgs/list-record",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/record-0",
+          "Name": "Record",
+          "Title": "Record",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        },
+        {
+          "Image": "imgs/record-1",
+          "Name": "Stop",
+          "Title": "Stop",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.pause",
+      "Name": "Pause screen recording",
+      "Tooltip": "Pauses and resumes the running screen recording",
+      "Icon": "imgs/list-pause",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/pause-0",
+          "Name": "Pause",
+          "Title": "Pause",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        },
+        {
+          "Image": "imgs/pause-1",
+          "Name": "Resume",
+          "Title": "Resume",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.buffer",
+      "Name": "Pause replay buffer",
+      "Tooltip": "Turns the replay buffer off and on",
+      "Icon": "imgs/list-buffer",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/buffer-0",
+          "Name": "Buffer on",
+          "Title": "Buffer on",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        },
+        {
+          "Image": "imgs/buffer-1",
+          "Name": "Buffer off",
+          "Title": "Buffer off",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.mic",
+      "Name": "Mute microphone",
+      "Tooltip": "Mutes the microphone in clips, not in Discord or the game",
+      "Icon": "imgs/list-mic",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/mic-0",
+          "Name": "Mic on",
+          "Title": "Mic on",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        },
+        {
+          "Image": "imgs/mic-1",
+          "Name": "Mic off",
+          "Title": "Mic off",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.sound",
+      "Name": "Mute game sound",
+      "Tooltip": "Mutes game sound in clips. You still hear it.",
+      "Icon": "imgs/list-sound",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/sound-0",
+          "Name": "Sound on",
+          "Title": "Sound on",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        },
+        {
+          "Image": "imgs/sound-1",
+          "Name": "Sound off",
+          "Title": "Sound off",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.screenshot",
+      "Name": "Screenshot",
+      "Tooltip": "Saves a picture of the screen",
+      "Icon": "imgs/list-screenshot",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/screenshot",
+          "Name": "Shot",
+          "Title": "Shot",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
+      "UUID": "com.reclip.recorder.open",
+      "Name": "Open ReClip",
+      "Tooltip": "Opens the ReClip window, or starts ReClip",
+      "Icon": "imgs/list-open",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/open",
+          "Name": "ReClip",
+          "Title": "ReClip",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    }
+  ]
+}

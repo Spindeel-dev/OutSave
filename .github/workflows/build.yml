@@ -1,0 +1,163 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The C runtime goes inside reclip.exe, so users don't need to install it.
+  RUSTFLAGS: -C target-feature=+crt-static
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $v = ((cargo metadata --locked --no-deps --format-version 1) | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME, but Cargo.toml says $v" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: ./packaging/setup/build.ps1
+      - run: ./packaging/msix/build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reclip-exe
+          path: |
+            target/release/reclip.exe
+            target/release/reclip-streamdeck.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reclip-unsigned
+          path: |
+            dist/ReClip-Setup.exe
+            dist/ReClip-portable.zip
+            dist/ReClip.streamDeckPlugin
+            dist/msix/*.msix
+          if-no-files-found: error
+
+  # Runs for tags like v0.7.2. Signs when SignPath is set up (see packaging/SIGNING-SETUP.md),
+  # otherwise publishes unsigned files and says so.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: reclip-exe
+          path: target/release
+      - id: version
+        run: '"number=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT'
+
+      - name: Unsigned installer
+        if: env.SIGN != 'true'
+        run: ./packaging/setup/build.ps1
+
+      - name: Prepare programs for signing
+        if: env.SIGN == 'true'
+        run: ./packaging/setup/build.ps1 -Prepare
+      - id: program
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: to-sign-program
+          path: dist/sign
+          if-no-files-found: error
+      - name: Sign the programs (approve in SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'reclip' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.program.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.number) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: dist/signed
+      - name: Installer from the signed programs
+        if: env.SIGN == 'true'
+        run: ./packaging/setup/build.ps1 -Signed
+      - id: installer
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: to-sign-installer
+          path: dist/ReClip-Setup.exe
+          if-no-files-found: error
+      - name: Sign the installer (approve in SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'reclip' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.number) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: dist/signed-installer
+      - name: Check every signature
+        if: env.SIGN == 'true'
+        run: |
+          Copy-Item dist/signed-installer/ReClip-Setup.exe dist/ReClip-Setup.exe -Force
+          foreach ($f in "dist/signed/reclip.exe", "dist/signed/reclip-streamdeck.exe", "dist/signed/ReClip-Uninstall.exe", "dist/ReClip-Setup.exe") {
+            $s = Get-AuthenticodeSignature $f
+            Write-Host "$f : $($s.Status) : $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "SignPath Foundation") {
+              throw "$f is not signed for release. Nothing was published."
+            }
+          }
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $page = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          Push-Location dist
+          "ReClip-Setup.exe", "ReClip-portable.zip", "ReClip.streamDeckPlugin" | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $_"
+          } | Set-Content SHA256SUMS.txt
+          $signing = if ($env:SIGN -eq "true") {
+            "The programs are signed. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)."
+          } else {
+            "These files are **not signed** yet, so Windows may show a warning. Compare them with ``SHA256SUMS.txt`` if you like."
+          }
+          @(
+            "ReClip is an instant replay recorder for games on Windows 10 (1803+) and 11. It saves the last moments of your game as an MP4 when you press F8."
+            ""
+            "- ``ReClip-Setup.exe`` installs ReClip for your account, no administrator rights needed. Remove it in Windows Settings > Apps."
+            "- ``ReClip-portable.zip`` runs without installing."
+            "- ``ReClip.streamDeckPlugin`` adds ReClip buttons to an Elgato Stream Deck. It is also in both files above."
+            ""
+            "$signing [Code signing policy]($page/blob/main/CODE_SIGNING.md) - [Privacy]($page/blob/main/PRIVACY.md)"
+          ) | Set-Content notes.md
+          gh release create $env:GITHUB_REF_NAME ReClip-Setup.exe ReClip-portable.zip ReClip.streamDeckPlugin SHA256SUMS.txt --verify-tag --title "ReClip $env:GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "gh failed" }
