@@ -1,6 +1,7 @@
-use crate::{discord, games, i18n::{t, tf}};
+use crate::{discord, games, i18n::{t, tf}, send};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const VERSION: u32 = 5;
 /// Długości do wyboru w oknie programu.
@@ -71,6 +72,35 @@ impl Quality {
             Quality::Najwyzsza => 30.0,
         }
     }
+}
+
+/// Ustawienia jednej gry; `None` = jak w ogólnych.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct ForGame {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sekundy: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_wysokosc: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fps: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitrate_mbps: Option<u32>,
+}
+
+/// Kanał Discorda, na który można wysłać klip.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Channel {
+    pub nazwa: String,
+    /// "numer/klucz" webhooka. Kto go zna, może pisać na kanale, więc nie trafia do dziennika.
+    pub adres: String,
+    /// Największy plik, MB.
+    #[serde(default = "small")]
+    pub limit: u32,
+}
+fn small() -> u32 {
+    send::LIMITS[0]
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -145,6 +175,9 @@ pub struct Config {
     pub profil_gra: bool,
     pub discord_id: String,
 
+    /// Serwer FiveM może poprosić o zapis klipu.
+    pub fivem: bool,
+
     /// Sprawdzanie GitHuba i instalowanie nowych wersji bez pytania.
     pub aktualizacje: bool,
 
@@ -153,6 +186,11 @@ pub struct Config {
     pub kiedy_czyscic: Clean,
     pub chron_ulubione: bool,
     pub limit_gb: u32,
+
+    // Tabele muszą być na końcu pliku.
+    pub kanaly: Vec<Channel>,
+    /// Klucz jak w `find_game`.
+    pub osobne: BTreeMap<String, ForGame>,
 }
 
 impl Default for Config {
@@ -209,6 +247,7 @@ impl Default for Config {
             profil_discord: false,
             profil_gra: true,
             discord_id: String::new(),
+            fivem: false,
             aktualizacje: true,
             grupuj: true,
             // Kasowanie plików włącza dopiero użytkownik.
@@ -216,6 +255,8 @@ impl Default for Config {
             kiedy_czyscic: Clean::Limit,
             chron_ulubione: true,
             limit_gb: 100,
+            kanaly: vec![],
+            osobne: BTreeMap::new(),
         }
     }
 }
@@ -349,6 +390,18 @@ impl Config {
         let mut t: toml::Table = text.trim_start_matches('\u{feff}').parse()?;
         migrate(&mut t);
         let c: Config = t.try_into()?;
+        c.check()?;
+        for g in c.osobne.keys() {
+            c.for_game(g).check().with_context(|| g.clone())?;
+        }
+        if c.kanaly.iter().any(|k| send::parse(&k.adres).as_deref() != Some(&k.adres) || !(1..=500).contains(&k.limit)) {
+            bail!("kanaly: wrong webhook address or limit");
+        }
+        Ok(c)
+    }
+
+    fn check(&self) -> Result<()> {
+        let c = self;
         if !(5..=1200).contains(&c.sekundy) {
             bail!("sekundy: allowed 5-1200, found {}", c.sekundy);
         }
@@ -375,7 +428,19 @@ impl Config {
         for k in Key::ALL.into_iter().filter(|k| *k == Key::Save || !c.key(*k).is_empty()) {
             parse_hotkey(c.key(k))?;
         }
-        Ok(c)
+        Ok(())
+    }
+
+    /// Ustawienia, z którymi nagrywamy daną grę.
+    pub fn for_game(&self, key: &str) -> Config {
+        let mut c = self.clone();
+        if let Some(g) = self.osobne.get(key) {
+            c.sekundy = g.sekundy.unwrap_or(c.sekundy);
+            c.fps = g.fps.unwrap_or(c.fps);
+            c.max_wysokosc = g.max_wysokosc.unwrap_or(c.max_wysokosc);
+            c.bitrate_mbps = g.bitrate_mbps.unwrap_or(c.bitrate_mbps);
+        }
+        c
     }
 
     pub fn load(path: &std::path::Path) -> Result<Config> {
@@ -413,7 +478,7 @@ impl Config {
     }
 
     pub fn length_text(&self) -> String {
-        LENGTHS.iter().find(|l| l.0 == self.sekundy).map_or(format!("{} s", self.sekundy), |l| l.1.into())
+        length_text(self.sekundy)
     }
 
     /// Czy zmiana wymaga ponownego uruchomienia nagrywania (i wyczyszczenia bufora).
@@ -446,18 +511,22 @@ impl Config {
         key(self) != key(new)
     }
 
-    /// Nazwa gry, jeśli okno należy do gry włączonej w ustawieniach.
-    pub fn match_game(&self, exe: &str, class: &str, title: &str) -> Option<String> {
+    /// (klucz ustawień, nazwa), jeśli okno należy do gry włączonej w ustawieniach.
+    pub fn find_game(&self, exe: &str, class: &str, title: &str) -> Option<(String, String)> {
         if let Some(g) = games::identify(exe, class, title).filter(|g| self.gry.iter().any(|x| x == g.id)) {
-            return Some(g.name.into());
+            return Some((g.id.into(), g.name.into()));
         }
         let low = exe.to_lowercase();
         self.inne_gry
             .iter()
             .map(|g| g.trim().to_lowercase())
-            .any(|g| !g.is_empty() && low.starts_with(&g))
-            .then(|| safe_name(exe.strip_suffix(".exe").unwrap_or(exe)))
+            .find(|g| !g.is_empty() && low.starts_with(g))
+            .map(|g| (g, safe_name(exe.strip_suffix(".exe").unwrap_or(exe))))
     }
+}
+
+pub fn length_text(s: u32) -> String {
+    LENGTHS.iter().find(|l| l.0 == s).map_or(format!("{s} s"), |l| l.1.into())
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -584,6 +653,22 @@ mod tests {
     }
 
     #[test]
+    fn games_with_own_settings() {
+        let mut c = Config { fps: 60, sekundy: 60, ..Default::default() };
+        c.osobne.insert("cs2".into(), ForGame { sekundy: Some(30), fps: Some(120), ..Default::default() });
+        c.kanaly.push(Channel { nazwa: "klipy \"x\"".into(), adres: "12345678901234567/a-B_c".into(), limit: 10 });
+        let text = toml::to_string(&c).unwrap();
+        assert_eq!(Config::parse(&text).unwrap(), c, "{text}");
+        let g = c.for_game("cs2");
+        assert_eq!((g.sekundy, g.fps, g.max_wysokosc), (30, 120, c.max_wysokosc));
+        assert!(c.needs_restart(&g) && c.for_game("roblox") == c);
+        c.osobne.insert("roblox".into(), ForGame { sekundy: Some(120), ..Default::default() });
+        assert!(!c.needs_restart(&c.for_game("roblox")), "sama długość nie przerywa bufora");
+        assert!(Config::parse("wersja = 5\n[osobne.cs2]\nfps = 1000").is_err());
+        assert!(Config::parse("wersja = 5\n[[kanaly]]\nnazwa = \"a\"\nadres = \"https://zle.pl/1/a\"").is_err());
+    }
+
+    #[test]
     fn rejects_bad_values() {
         assert!(Config::parse("sekundy = 0").is_err());
         assert!(Config::parse("sekuny = 30").is_err());
@@ -606,11 +691,11 @@ mod tests {
         assert_eq!(output_size(3440, 1440, 1080), (2580, 1080));
         assert_eq!(output_size(1366, 768, 1080), (1366, 768));
         let c = Config::default();
-        assert_eq!(c.match_game("FiveM_b3258_GTAProcess.exe", "", "").as_deref(), Some("FiveM"));
-        assert_eq!(c.match_game("chrome.exe", "", ""), None);
+        assert_eq!(c.find_game("FiveM_b3258_GTAProcess.exe", "", ""), Some(("fivem".into(), "FiveM".into())));
+        assert_eq!(c.find_game("chrome.exe", "", ""), None);
         let own = Config { gry: vec![], inne_gry: vec!["eldenring".into()], ..c.clone() };
-        assert_eq!(own.match_game("cs2.exe", "", ""), None);
-        assert_eq!(own.match_game("eldenring.exe", "", "").as_deref(), Some("eldenring"));
+        assert_eq!(own.find_game("cs2.exe", "", ""), None);
+        assert_eq!(own.find_game("EldenRing.exe", "", ""), Some(("eldenring".into(), "EldenRing".into())));
         assert!(!c.needs_restart(&Config { sekundy: 5, ..c.clone() }));
         assert!(c.needs_restart(&Config { fps: 30, ..c.clone() }));
         assert_eq!(c.bitrate(1920, 1080), 16_000_000);

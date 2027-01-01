@@ -74,6 +74,8 @@ pub struct Window {
     capture_key: Option<crate::config::Key>,
     autostart: (bool, bool),
     ask_leave: Option<Go>,
+    /// Gra, której własne ustawienia są otwarte: (klucz, nazwa).
+    pub game: Option<(String, String)>,
     lists: settings::Lists,
     logo: egui::TextureHandle,
     /// Rozmiar okna sprzed trybu małego okienka.
@@ -182,6 +184,7 @@ impl Window {
             capture_key: None,
             autostart: (auto, auto),
             ask_leave: None,
+            game: None,
             lists: Default::default(),
             logo: logo(ctx),
             small: None,
@@ -206,9 +209,15 @@ impl Window {
                 self.watch = None;
                 self.editor = Some(editor::Editor::open(ctx, &p));
             }
-            Open::Share(p) => self.share = Some(dialogs::Share::new(p)),
+            Open::Share(p) => self.share = Some(dialogs::Share::new(p, !self.saved.kanaly.is_empty())),
         }
         self.page = Page::Clips;
+    }
+
+    /// Długość klipu w bieżącej grze; gra może mieć własną.
+    fn clip_length(&self) -> String {
+        let n = sys::telemetry().map_or(0, |t| t.seconds.load(std::sync::atomic::Ordering::Relaxed));
+        crate::config::length_text(if n > 0 { n } else { self.saved.sekundy })
     }
 
     fn recording_now(&self) -> bool {
@@ -358,7 +367,7 @@ impl Window {
         ui.painter().rect_stroke(cap, 5.0, Stroke::new(1.2_f32, on_accent()), egui::StrokeKind::Inside);
         ui.painter().galley(cap.center() - key.size() / 2.0, key, on_accent());
         focus_ring(ui, &r, 8.0);
-        let hint = if on { tf("Saves the last {0}", &[self.saved.length_text()]) } else { self.state.1.clone() };
+        let hint = if on { tf("Saves the last {0}", &[self.clip_length()]) } else { self.state.1.clone() };
         if r.on_hover_text(hint).clicked() && on {
             sys::command(sys::Command::Save);
         }
@@ -562,7 +571,7 @@ impl Window {
         });
         self.apply_mode(ctx);
         self.library.dialogs(ctx, &folder);
-        self.dialogs(ctx, &folder);
+        self.dialogs(ctx);
 
         i18n::set(&self.cfg.jezyk);
         style::set_look(ctx, &self.cfg.akcent, &self.cfg.motyw);
@@ -584,7 +593,7 @@ impl Window {
             watch::Exit::Edit => self.open(ui.ctx(), Open::Edit(p)),
             watch::Exit::Share => {
                 w.media.pause();
-                self.share = Some(dialogs::Share::new(p));
+                self.share = Some(dialogs::Share::new(p, !self.saved.kanaly.is_empty()));
             }
             watch::Exit::Delete => {
                 // Zamykamy odtwarzacz, żeby plik nie był zajęty podczas usuwania.
@@ -636,7 +645,7 @@ impl Window {
         }
     }
 
-    fn dialogs(&mut self, ctx: &egui::Context, folder: &Path) {
+    fn dialogs(&mut self, ctx: &egui::Context) {
         if let Some(e) = &mut self.export {
             if !e.show(ctx) {
                 self.export = None;
@@ -646,10 +655,22 @@ impl Window {
         if let Some(s) = &mut self.share {
             let about = self.library.details(&s.path);
             let tex = self.library.thumb(&s.path);
-            if !s.show(ctx, about, tex, folder) {
+            let before = self.saved.kanaly.clone();
+            let open = s.show(ctx, about, tex, &mut self.saved.kanaly);
+            let settings = s.settings;
+            if !open {
                 self.share = None;
             }
+            // Zapamiętany rozmiar pliku dla kanału. Okno jest otwarte tylko poza ustawieniami, więc `cfg` nie ma zmian.
+            if before != self.saved.kanaly {
+                self.cfg.kanaly = self.saved.kanaly.clone();
+                let _ = self.saved.save(&sys::config_path());
+            }
+            if settings {
+                self.go_settings(Tab::Apps);
+            }
         }
+        self.game_dialog(ctx);
         if let Some(to) = self.ask_leave.clone() {
             let head = t("Save changes?");
             let (mut save, mut discard) = (false, false);

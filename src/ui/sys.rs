@@ -83,6 +83,7 @@ mod fake {
             t.update_version.store(crate::update::Version(0, 8, 0).pack(), Relaxed);
         }
         t.discord.store(crate::discord::CONNECTED, Relaxed);
+        t.fivem.store(crate::fivem::READY, Relaxed);
         t.peak_game.store(9000 + ((c * 9.0).sin() * 5000.0) as u32, Relaxed);
         t.peak_mic.store(4500 + ((c * 7.0).sin() * 2000.0) as u32, Relaxed);
         t.set_gpu("NVIDIA GeForce RTX 4060");
@@ -250,6 +251,25 @@ mod fake {
     }
     pub fn stream_deck() -> (bool, Option<PathBuf>) {
         (std::env::var_os("RECLIP_NO_DECK").is_none(), Some("ReClip.streamDeckPlugin".into()))
+    }
+    pub fn fivem_resource() -> Option<PathBuf> {
+        Some("ReClip-FiveM.zip".into())
+    }
+    pub fn webhook(_: &str) -> Result<(String, String), String> {
+        std::thread::sleep(Duration::from_millis(400));
+        Ok(("Captain Hook".into(), String::new()))
+    }
+    pub fn send_clip(_: &str, _: &Path, _: &str, _: &str, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<Option<String>, String> {
+        for i in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            if !progress(i as f32 / 30.0) {
+                return Err("cancelled".into());
+            }
+        }
+        if std::env::var_os("RECLIP_SEND_FAIL").is_some() { Err(crate::send::problem(413)) } else { Ok(Some("https://discord.com/channels/1/2/3".into())) }
+    }
+    pub fn temp_clip() -> PathBuf {
+        root().join("wysylka.mp4")
     }
     pub fn thread_init() {}
 }

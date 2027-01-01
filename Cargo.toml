@@ -1,6 +1,6 @@
 [package]
 name = "reclip"
-version = "0.7.4"
+version = "0.8.0"
 edition = "2021"
 description = "ReClip - instant replay recorder for games"
 license = "GPL-3.0-or-later"

@@ -3,7 +3,7 @@
 Last updated: 1 January 2027
 
 ReClip records your screen, game sound and, if you turn it on, your microphone and Discord.
-**Your recordings stay on your PC. ReClip has no accounts, ads or analytics. It goes online only to look for updates, and you can turn that off.**
+**Your recordings stay on your PC. ReClip has no accounts, ads or analytics. It goes online only to look for updates, which you can turn off, and to send a clip to your Discord channel when you press Send.**
 
 ## What is saved on your PC
 
@@ -21,7 +21,7 @@ ReClip reads the names and window titles of open programs to notice when a game 
 ReClip asks GitHub twice a day whether there is a new version, downloads it from ReClip's GitHub page and installs it when you aren't playing.
 GitHub then sees your IP address and your ReClip version, as with any download, under
 [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). Nothing else is sent.
-Turn it off in **Settings > General > Updates**. ReClip then goes online only when you press **Check now**.
+Turn it off in **Settings > General > Updates**. ReClip then goes online only when you press **Check now** or send a clip to Discord.
 The Microsoft Store version is updated by the Store and never does this.
 
 ## Discord profile (off by default)
@@ -29,7 +29,20 @@ The Microsoft Store version is updated by the Store and never does this.
 If you turn on **Settings > Integrations > Discord profile**, ReClip tells the Discord app on your PC, while it is recording:
 that ReClip is running, the length of the replay buffer or that the screen is being recorded, when you started, and the game's name
 (you can turn the name off). Discord shows this to people who can see your profile, under
-[Discord's privacy policy](https://discord.com/privacy). Turn it off and the status disappears. Clips are never sent.
+[Discord's privacy policy](https://discord.com/privacy). Turn it off and the status disappears. The profile never includes clips.
+
+## Discord channels (only when you press Send)
+
+You can add channels of your Discord server in **Settings > Integrations > Discord channels**. When you add one, ReClip asks Discord whether the address works.
+When you press **Send** in the Share window, ReClip uploads that clip, its name and your message to the channel you picked.
+Everyone who can see the channel sees them, under [Discord's privacy policy](https://discord.com/privacy). To take a clip back, delete the message in Discord.
+The channel's address is kept in ReClip's settings file. Anyone who has it can post in the channel, so don't share that file.
+
+## FiveM (off by default)
+
+If you turn on **Settings > Integrations > FiveM**, the FiveM server you are playing on can ask ReClip to save a clip and give it a name.
+ReClip accepts this only from your own PC (127.0.0.1, port 47650) and only while it records FiveM. The clip is saved on your PC and not sent to the server.
+The answer says only whether the clip will be saved, why not, and your ReClip version.
 
 ## Stream Deck
 
@@ -43,7 +56,7 @@ Your clips stay until you delete them.
 
 ## Sharing
 
-A clip leaves your PC only if you share it yourself, in another app or website.
+A clip leaves your PC only if you share it yourself: with **Send** in ReClip, or in another app or website.
 
 ## Contact
 

@@ -2,7 +2,8 @@
 use super::{size_text, status::meter, style::*, sys, widgets::*, State, Window};
 use crate::{
     discord, update,
-    config::{self, Clean, Config, Corner, Key, LENGTHS},
+    config::{self, Channel, Clean, Config, Corner, ForGame, Key, LENGTHS},
+    fivem, send,
     games::GAMES,
     i18n::{t, tf, LANGS},
 };
@@ -36,6 +37,15 @@ pub struct Lists {
     loaded: bool,
     test: Option<sys::MicTest>,
     cache_note: Option<String>,
+    hook: Hook,
+}
+
+/// Dodawanie kanału Discorda: wklejony adres i sprawdzanie go w tle.
+#[derive(Default)]
+struct Hook {
+    text: String,
+    rx: Option<mpsc::Receiver<Result<Channel, String>>>,
+    error: String,
 }
 impl Lists {
     pub fn refresh(&mut self) {
@@ -62,7 +72,7 @@ impl Lists {
             self.refresh();
         }
         if let Some(l) = self.rx.as_ref().and_then(|r| r.try_recv().ok()) {
-            *self = Lists { loaded: true, test: self.test.take(), cache_note: self.cache_note.take(), ..l };
+            *self = Lists { loaded: true, test: self.test.take(), cache_note: self.cache_note.take(), hook: std::mem::take(&mut self.hook), ..l };
         }
     }
 }
@@ -165,7 +175,7 @@ impl Window {
             }
         });
         ui.add_space(18.0);
-        let default = Config { folder: self.cfg.folder.clone(), jezyk: self.cfg.jezyk.clone(), gry: self.cfg.gry.clone(), inne_gry: self.cfg.inne_gry.clone(), discord_id: self.cfg.discord_id.clone(), ..Default::default() };
+        let default = Config { folder: self.cfg.folder.clone(), jezyk: self.cfg.jezyk.clone(), gry: self.cfg.gry.clone(), inne_gry: self.cfg.inne_gry.clone(), osobne: self.cfg.osobne.clone(), kanaly: self.cfg.kanaly.clone(), discord_id: self.cfg.discord_id.clone(), ..Default::default() };
         if !sys::from_store() {
             let get = |f: fn(&crate::telemetry::Telemetry) -> &std::sync::atomic::AtomicU32| sys::telemetry().map_or(0, |t| f(t).load(std::sync::atomic::Ordering::Relaxed));
             let (state, new, rec) = (get(|t| &t.update), update::Version::unpack(get(|t| &t.update_version)).to_string(), get(|t| &t.rec) != 0);
@@ -234,7 +244,8 @@ impl Window {
         let link = sys::telemetry().map_or(discord::OFF, |t| t.discord.load(std::sync::atomic::Ordering::Relaxed));
         let active = !self.saved.discord_app().is_empty();
         let c = &mut self.cfg;
-        let deck = &self.lists.deck;
+        let Lists { deck, hook, .. } = &mut self.lists;
+        let server = (self.saved.fivem, sys::telemetry().map_or(fivem::OFF, |t| t.fivem.load(std::sync::atomic::Ordering::Relaxed)));
         columns(ui, 0.505, &mut |ui, left| {
             if left {
                 let mut on = c.profil_discord;
@@ -273,6 +284,8 @@ impl Window {
                     ui.add_space(8.0);
                 });
                 c.profil_discord = on;
+                ui.add_space(18.0);
+                section(ui, icon::HASH, t("Discord channels"), None, |ui| channels(ui, &mut c.kanaly, hook));
             } else {
                 section(ui, icon::SQUARES_FOUR, "Stream Deck", None, |ui| {
                     ui.add_space(4.0);
@@ -291,6 +304,32 @@ impl Window {
                         }
                     });
                 });
+                ui.add_space(18.0);
+                let mut on = c.fivem;
+                section(ui, icon::GAME_CONTROLLER, "FiveM", Some(&mut on), |ui| {
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(muted(t("The server you play on can save a clip for you, for example after a kill or a robbery. It only says when. The clip stays on your PC."))).wrap());
+                    ui.add_space(6.0);
+                    if c.fivem {
+                        let (text, color) = match server {
+                            (false, _) => (t("Save changes to turn it on."), MUTED),
+                            (_, fivem::HEARD) => (t("Connected. The server has the ReClip resource."), accent_text()),
+                            (_, fivem::READY) => (t("Ready. Join a server with the ReClip resource."), MUTED),
+                            (_, fivem::BUSY) => (t("Another app is using ReClip's connection (port 47650)."), REC),
+                            _ => (t("Works while ReClip is running."), MUTED),
+                        };
+                        ui.label(RichText::new(text).size(14.0).color(color));
+                        ui.add_space(8.0);
+                    }
+                    row(ui, t("For server owners"), t("A free resource for your server, with instructions inside."), |ui| {
+                        if let Some(p) = sys::fivem_resource() {
+                            if secondary(ui, icon::FOLDER_OPEN, t("Show file"), true).clicked() {
+                                sys::reveal(&p);
+                            }
+                        }
+                    });
+                });
+                c.fivem = on;
             }
         });
     }
@@ -683,6 +722,7 @@ impl Window {
         let icons: Vec<_> = GAMES.iter().map(|g| self.library.icon(ui.ctx(), g.name)).collect();
         let c = &mut self.cfg;
         let apps = &self.lists.apps;
+        let mut open = None;
         columns(ui, 0.505, &mut |ui, left| {
             if left {
                 section(ui, icon::GAME_CONTROLLER, t("Detected games"), None, |ui| {
@@ -697,11 +737,15 @@ impl Window {
                         }
                         ui.painter().text(pos2(r.left() + 42.0, r.center().y), Align2::LEFT_CENTER, g.name, body(15.0), TEXT);
                         let mut u = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(g.id).layout(Layout::right_to_left(Align::Center)));
+                        u.spacing_mut().item_spacing.x = 10.0;
                         if toggle(&mut u, g.name, &mut on) {
                             c.gry.retain(|x| x != g.id);
                             if on {
                                 c.gry.push(g.id.into());
                             }
+                        }
+                        if on && !c.zawsze && own_button(&mut u, c, g.id) {
+                            open = Some((g.id.to_string(), g.name.to_string()));
                         }
                     }
                 });
@@ -716,10 +760,15 @@ impl Window {
                             if ghost(ui, icon::TRASH, t("Remove from the list"), 19.0, REC).clicked() {
                                 remove = Some(i);
                             }
+                            let key = g.trim().to_lowercase();
+                            if !c.zawsze && own_button(ui, c, &key) {
+                                open = Some((key, g.clone()));
+                            }
                         });
                     }
                     if let Some(i) = remove {
-                        c.inne_gry.remove(i);
+                        let g = c.inne_gry.remove(i);
+                        c.osobne.remove(&g.trim().to_lowercase());
                     }
                 });
                 ui.add_space(18.0);
@@ -739,7 +788,138 @@ impl Window {
         if refresh {
             self.lists.refresh();
         }
+        if open.is_some() {
+            self.game = open;
+        }
     }
+
+    /// Ustawienia jednej gry. Puste pole bierze wartość z zakładki Nagrywanie.
+    pub(super) fn game_dialog(&mut self, ctx: &egui::Context) {
+        let Some((key, name)) = self.game.clone() else { return };
+        let screen = if self.lists.screen.1 > 0 { self.lists.screen } else { (1920, 1080) };
+        let c = &mut self.cfg;
+        let mut g = c.osobne.get(&key).copied().unwrap_or_default();
+        let mut done = false;
+        let closed = dialog(ctx, "game", 520.0, icon::SLIDERS_HORIZONTAL, &name, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add(egui::Label::new(muted(t("These apply only in this game. The rest comes from the Recording tab."))).wrap());
+            ui.add_space(12.0);
+            let list = |now: String, v: Vec<(u32, String)>| -> Vec<(Option<u32>, String)> {
+                [(None, tf("Same as usual ({0})", &[now]))].into_iter().chain(v.into_iter().map(|(a, b)| (Some(a), b))).collect()
+            };
+            let size = |m: u32| { let s = config::output_size(screen.0, screen.1, m); if m == 0 { tf("Screen ({0} × {1})", &[s.0.to_string(), s.1.to_string()]) } else { format!("{m}p") } };
+            let mbps = |v: u32| tf("{0} Mbps", &[v.to_string()]);
+            row(ui, t("Clip length"), "", |ui| select(ui, 262.0, &mut g.sekundy, &list(c.length_text(), LENGTHS.map(|l| (l.0, l.1.to_string())).into())));
+            row(ui, t("Resolution"), t("Smaller screens are never upscaled."), |ui| select(ui, 262.0, &mut g.max_wysokosc, &list(size(c.max_wysokosc), [720, 1080, 1440, 2160, 0].map(|m| (m, size(m))).into())));
+            row(ui, t("Frame rate"), "", |ui| select(ui, 262.0, &mut g.fps, &list(format!("{} FPS", c.fps), [30, 60, 120].map(|f| (f, format!("{f} FPS"))).into())));
+            row(ui, t("Bitrate"), t("Higher is sharper but takes more space."), |ui| {
+                let usual = if c.bitrate_mbps > 0 { mbps(c.bitrate_mbps) } else { t("Automatic").to_lowercase() };
+                let mut v = list(usual, [8, 12, 16, 24, 32, 50].map(|m| (m, mbps(m))).into());
+                if c.bitrate_mbps > 0 {
+                    v.insert(1, (Some(0), t("Automatic").into()));
+                }
+                select(ui, 262.0, &mut g.bitrate_mbps, &v)
+            });
+            ui.add_space(20.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                done = button_h(ui, 42.0, Kind::Main, "", t("Done"), true).clicked();
+                ui.add_space(8.0);
+                if button_h(ui, 42.0, Kind::Plain, icon::ARROW_COUNTER_CLOCKWISE, t("Same as usual"), g != ForGame::default()).clicked() {
+                    g = ForGame::default();
+                }
+            });
+        });
+        // Gra bez własnych wartości nie zostawia pustego wpisu w pliku.
+        if g == ForGame::default() {
+            c.osobne.remove(&key);
+        } else {
+            c.osobne.insert(key, g);
+        }
+        if closed || done {
+            self.game = None;
+        }
+    }
+}
+
+/// Przycisk ustawień gry; w kolorze, gdy gra ma własne.
+fn own_button(ui: &mut Ui, c: &Config, key: &str) -> bool {
+    let own = c.osobne.get(key);
+    let r = ghost(ui, icon::SLIDERS_HORIZONTAL, t("Settings for this game"), 21.0, if own.is_some() { accent_text() } else { MUTED });
+    if let Some(g) = own {
+        let mut v: Vec<String> = g.sekundy.map(config::length_text).into_iter().collect();
+        v.extend(g.max_wysokosc.filter(|m| *m > 0).map(|m| format!("{m}p")));
+        v.extend(g.fps.map(|f| format!("{f} FPS")));
+        ui.label(small(v.join(" • ")));
+    }
+    r.clicked()
+}
+
+fn channels(ui: &mut Ui, list: &mut Vec<Channel>, hook: &mut Hook) {
+    if let Some(r) = hook.rx.as_ref().and_then(|r| r.try_recv().ok()) {
+        hook.rx = None;
+        match r {
+            Ok(c) => {
+                hook.text.clear();
+                list.push(c);
+            }
+            Err(e) => hook.error = e,
+        }
+    }
+    ui.add_space(4.0);
+    ui.add(egui::Label::new(muted(t("Send clips to your server from the Share window."))).wrap());
+    ui.add_space(8.0);
+    let mut remove = None;
+    for (i, c) in list.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            row(ui, "", "", |ui| {
+                if ghost(ui, icon::TRASH, t("Remove from the list"), 19.0, REC).clicked() {
+                    remove = Some(i);
+                }
+                let w = ui.available_width();
+                ui.add(egui::TextEdit::singleline(&mut c.nazwa).margin(egui::Margin::symmetric(12, 8)).char_limit(40).desired_width(w - 24.0).hint_text(muted(t("Channel name"))));
+            });
+        });
+    }
+    if let Some(i) = remove {
+        list.remove(i);
+    }
+    let busy = hook.rx.is_some();
+    row(ui, "", "", |ui| {
+        let ready = !busy && !hook.text.trim().is_empty() && list.len() < 20;
+        let mut go = secondary(ui, icon::PLUS, if busy { t("Checking...") } else { t("Add") }, ready).clicked();
+        let w = ui.available_width();
+        let e = ui.add_enabled(!busy, egui::TextEdit::singleline(&mut hook.text).margin(egui::Margin::symmetric(12, 8)).desired_width(w - 24.0).hint_text(muted("https://discord.com/api/webhooks/...")));
+        if e.changed() {
+            hook.error.clear();
+        }
+        go |= ready && e.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if !go {
+            return;
+        }
+        let Some(a) = send::parse(&hook.text) else {
+            hook.error = t("This isn't a Discord webhook address.").into();
+            return;
+        };
+        if list.iter().any(|c| c.adres == a) {
+            hook.error = t("This channel is already on the list.").into();
+            return;
+        }
+        hook.error.clear();
+        let (tx, rx) = mpsc::channel();
+        hook.rx = Some(rx);
+        let ctx = ui.ctx().clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(sys::webhook(&a).map(|(nazwa, _)| Channel { nazwa, adres: a, limit: send::LIMITS[0] }));
+            ctx.request_repaint();
+        });
+    });
+    ui.add_space(4.0);
+    if hook.error.is_empty() {
+        ui.add(egui::Label::new(small(t("In Discord: channel settings > Integrations > Webhooks > New webhook > Copy webhook URL. Keep the address private, anyone who has it can post there."))).wrap());
+    } else {
+        ui.add(egui::Label::new(RichText::new(&hook.error).size(14.0).color(WARN)).wrap());
+    }
+    ui.add_space(8.0);
 }
 
 /// Dwie kolumny o podanym udziale lewej; każda ma własną wysokość.

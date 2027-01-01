@@ -61,6 +61,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "reclip.exe"; Flags: ignoreversion
 Source: "{#Deck}"; DestDir: "{app}"; DestName: "ReClip.streamDeckPlugin"; Flags: ignoreversion
+Source: "{#FiveM}"; DestDir: "{app}"; DestName: "ReClip-FiveM.zip"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\THIRD-PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\PRIVACY.md"; DestDir: "{app}"; DestName: "PRIVACY.txt"; Flags: ignoreversion
@@ -117,6 +118,7 @@ begin
     Data := ExpandConstant('{localappdata}\Reclip');
     DelTree(Data + '\buffer', True, True, True);
     DelTree(Data + '\update', True, True, True);
+    DelTree(Data + '\send', True, True, True);
     if SuppressibleMsgBox(CustomMessage('RemoveSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     begin
       { Only files ReClip made: someone may keep clips in the same folder. }

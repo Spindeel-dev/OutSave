@@ -1,7 +1,7 @@
 //! Działania systemowe wspólne dla okna i nagrywarki, oraz łączność między nimi.
 use crate::i18n::{t, tf};
 use super::{log, store_app, wide};
-use crate::{config::Config, telemetry::Telemetry, ui::{sys::{parse_state, Command, TITLE}, State}};
+use crate::{config::Config, send, telemetry::Telemetry, ui::{sys::{parse_state, Command, TITLE}, State}};
 use eframe::egui::ColorImage;
 use std::{path::{Path, PathBuf}, sync::{Mutex, OnceLock}};
 use windows::{
@@ -88,6 +88,47 @@ pub fn stream_deck() -> (bool, Option<PathBuf>) {
     }
     let file = std::env::current_exe().ok().map(|e| e.with_file_name("ReClip.streamDeckPlugin")).filter(|p| p.exists());
     (app, file)
+}
+/// Zasób dla właścicieli serwerów FiveM, obok programu.
+pub fn fivem_resource() -> Option<PathBuf> {
+    std::env::current_exe().ok().map(|e| e.with_file_name("ReClip-FiveM.zip")).filter(|p| p.exists())
+}
+
+/// Sprawdza webhook i oddaje (nazwa, numer serwera).
+pub fn webhook(address: &str) -> Result<(String, String), String> {
+    let a = super::http::request("GET", &format!("{}{address}", send::API), None, 1 << 20).map_err(offline)?;
+    if a.status != 200 {
+        return Err(send::problem(a.status));
+    }
+    send::about(&a.body).ok_or_else(|| send::problem(0))
+}
+fn offline(e: anyhow::Error) -> String {
+    super::log(&format!("Discord channel: {e:#}"));
+    t("Can't reach Discord. Are you online?").into()
+}
+/// Wysyła plik na kanał; oddaje link do wiadomości, jeśli Discord go podał.
+pub fn send_clip(address: &str, file: &Path, name: &str, text: &str, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<Option<String>, String> {
+    use std::io::Read;
+    let (_, guild) = webhook(address)?;
+    let boundary = format!("ReClip{:x}", super::now());
+    let (head, tail) = send::form(&boundary, name, text);
+    let f = std::fs::File::open(file).map_err(|e| e.to_string())?;
+    let length = head.len() as u64 + f.metadata().map_err(|e| e.to_string())?.len() + tail.len() as u64;
+    let data = Box::new(head.as_slice().chain(f).chain(tail.as_slice()));
+    let up = super::http::Upload { kind: format!("multipart/form-data; boundary={boundary}"), length, data, progress };
+    let a = super::http::request("POST", &format!("{}{address}?wait=true", send::API), Some(up), 1 << 20).map_err(offline)?;
+    if !(200..300).contains(&a.status) {
+        super::log(&format!("Discord channel: answer {}", a.status));
+        return Err(send::problem(a.status));
+    }
+    super::log("clip sent to a Discord channel");
+    Ok(send::link(&guild, &a.body))
+}
+/// Miejsce na mniejszą kopię, która istnieje tylko do wysłania.
+pub fn temp_clip() -> PathBuf {
+    let d = super::cache_dir("send");
+    let _ = std::fs::create_dir_all(&d);
+    d.join(format!("{:x}.mp4", super::now()))
 }
 /// Wersję ze Sklepu aktualizuje Sklep.
 pub fn from_store() -> bool {

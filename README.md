@@ -17,20 +17,26 @@ Languages: English, Svenska, Deutsch, Espanol, Polski. Change it in **Settings >
 
 The whole monitor with the game is recorded, so alt-tabbing shows your desktop in the clip.
 Deleted clips wait in the Trash for 30 days, then they are removed for good.
-Clips stay on your drive. ReClip goes online only to look for updates ([privacy policy](PRIVACY.md)).
+Clips stay on your drive. ReClip goes online only to look for updates and to send a clip when you ask it to ([privacy policy](PRIVACY.md)).
 
 ReClip updates itself when you aren't playing. Turn it off or check by hand in **Settings > General > Updates**.
 The portable version only tells you about a new version.
 
 To uninstall, open **Windows Settings > Apps > ReClip**. Your clips stay.
 
-## Discord and Stream Deck
+A game can have its own clip length, resolution, frame rate and bitrate: **Settings > Games**, the sliders next to its name.
 
-**Settings > Integrations** has both.
+## Discord, FiveM and Stream Deck
+
+All of them are in **Settings > Integrations**.
 
 - **Discord profile** shows ReClip, the game and the time on your profile while recording. Off until you turn it on.
   The name and icon come from the ReClip app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
   the icon is `assets/discord-logo.png`). If you publish a changed version of ReClip, create your own app and use its ID.
+- **Discord channels** sends a clip to your server from the **Share** window. Add the channel's webhook address once.
+  Clips too big for the server are made smaller first.
+- **FiveM** lets the server you play on save clips, for example after a kill or a robbery. Off until you turn it on.
+  Server owners: the resource is `ReClip-FiveM.zip` next to `reclip.exe`, or [packaging/fivem/reclip](packaging/fivem/reclip/README.md).
 - **Stream Deck** installs `ReClip.streamDeckPlugin` with eight buttons: save clip, record screen, pause recording, pause buffer,
   mute microphone, mute game sound, screenshot and open ReClip.
 
@@ -77,6 +83,8 @@ Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store p
 | `src/win/player.rs`, `sound.rs` | player |
 | `src/win/app.rs`, `overlay.rs`, `shell.rs` and `src/toast.rs` | tray, shortcut, Windows integration |
 | `src/discord.rs`, `src/win/discord.rs` | status on the Discord profile |
+| `src/send.rs`, `src/win/http.rs` | clips to Discord channels, internet connection |
+| `src/fivem.rs`, `packaging/fivem/` | link with FiveM servers and the server resource |
 | `src/deck.rs`, `src/bin/streamdeck.rs`, `packaging/streamdeck/` | Stream Deck plugin |
 | `src/update.rs`, `src/win/update.rs` | automatic updates |
 | `src/win/store_app.rs` | Microsoft Store version |

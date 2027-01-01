@@ -1,9 +1,8 @@
-//! Pobranie nowego wydania przez WinHTTP (szyfrowanie i certyfikaty sprawdza Windows) i uruchomienie instalatora.
-use super::{cache_dir, log, shell::own_telemetry, store_app, wide};
+//! Pobranie nowego wydania i uruchomienie instalatora.
+use super::{cache_dir, http, log, shell::own_telemetry, store_app};
 use crate::update::{self, genuine, Release, Version};
-use anyhow::{bail, ensure, Context, Result};
-use std::{ffi::c_void, path::PathBuf, sync::atomic::Ordering::Relaxed};
-use windows::{core::{w, PCWSTR}, Win32::Networking::WinHttp::*};
+use anyhow::{bail, ensure, Result};
+use std::{path::PathBuf, sync::atomic::Ordering::Relaxed};
 
 /// Kopia z instalatora ma obok siebie program do odinstalowania; tylko taką umiemy podmienić.
 pub fn installed() -> bool {
@@ -38,57 +37,11 @@ pub fn finished() -> bool {
     done
 }
 
-struct Handle(*mut c_void);
-impl Handle {
-    fn new(h: *mut c_void) -> Result<Handle> {
-        if h.is_null() {
-            return Err(windows::core::Error::from_thread().into());
-        }
-        Ok(Handle(h))
-    }
-}
-impl Drop for Handle {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = WinHttpCloseHandle(self.0);
-        }
-    }
-}
-
 fn get(url: &str) -> Result<Vec<u8>> {
-    let (scheme, rest) = url.split_once("://").context("address")?;
-    let (host, path) = rest.split_once('/').context("address")?;
-    let secure = scheme == "https";
-    ensure!(secure || update::FEED.starts_with("http://"), "not encrypted");
-    let (host, port) = match host.split_once(':') {
-        Some((h, p)) => (h, p.parse()?),
-        None => (host, if secure { 443 } else { 80 }),
-    };
-    let (agent, host, path) = (wide(&format!("ReClip/{}", env!("CARGO_PKG_VERSION"))), wide(host), wide(&format!("/{path}")));
-    unsafe {
-        let s = Handle::new(WinHttpOpen(PCWSTR(agent.as_ptr()), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
-        WinHttpSetTimeouts(s.0, 15_000, 15_000, 30_000, 30_000)?;
-        let c = Handle::new(WinHttpConnect(s.0, PCWSTR(host.as_ptr()), port, 0))?;
-        let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
-        // Przekierowania z https na http WinHTTP domyślnie odrzuca.
-        let r = Handle::new(WinHttpOpenRequest(c.0, w!("GET"), PCWSTR(path.as_ptr()), None, None, std::ptr::null(), flags))?;
-        WinHttpSendRequest(r.0, None, None, 0, 0, 0)?;
-        WinHttpReceiveResponse(r.0, std::ptr::null_mut())?;
-        let (mut status, mut n) = (0u32, 4u32);
-        WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut status as *mut _ as _), &mut n, std::ptr::null_mut())?;
-        ensure!(status == 200, "server answered {status}");
-        let mut out = Vec::new();
-        let mut b = vec![0u8; 1 << 16];
-        loop {
-            let mut n = 0;
-            WinHttpReadData(r.0, b.as_mut_ptr() as _, b.len() as u32, &mut n)?;
-            if n == 0 {
-                return Ok(out);
-            }
-            out.extend_from_slice(&b[..n as usize]);
-            ensure!(out.len() as u64 <= update::MAX_SIZE, "file too big");
-        }
-    }
+    ensure!(url.starts_with("https://") || update::FEED.starts_with("http://"), "not encrypted");
+    let a = http::request("GET", url, None, update::MAX_SIZE)?;
+    ensure!(a.status == 200, "server answered {}", a.status);
+    Ok(a.body)
 }
 
 /// Zwraca nowsze wydanie, jeśli jest. Dla kopii z instalatora także pobiera je i sprawdza.

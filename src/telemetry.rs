@@ -1,5 +1,6 @@
 //! Statystyki na żywo. Nagrywarka zapisuje je wprost do pamięci współdzielonej z oknem,
 //! więc nie kosztują nic poza kilkoma zapisami liczb.
+//! Nowe pola tylko na końcu: wtyczka w Stream Decku może być z poprzedniej wersji.
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
 #[repr(C)]
@@ -39,6 +40,10 @@ pub struct Telemetry {
     /// Stałe z `update` i numer nowej wersji.
     pub update: AtomicU32,
     pub update_version: AtomicU32,
+    /// Długość klipu w tej grze, sekundy.
+    pub seconds: AtomicU32,
+    /// Łącze dla serwerów FiveM, stałe z `fivem`.
+    pub fivem: AtomicU32,
 }
 
 impl Telemetry {

@@ -15,6 +15,7 @@ fn main() {
         let mut w = Window::new(&c.egui_ctx, page);
         w.tab = tab.unwrap_or(Tab::General);
         w.filter(&a[1]);
+        w.game = std::env::var("RECLIP_GAME").ok().map(|g| (g.clone(), g));
         if let Some((k, p)) = a[1].split_once(':') {
             let p = p.into();
             w.open(&c.egui_ctx, match k { "edit" => Open::Edit(p), "share" => Open::Share(p), _ => Open::Watch(p) });

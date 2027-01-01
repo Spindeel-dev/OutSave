@@ -3,6 +3,7 @@ use crate::i18n::{self, t, tf};
 use super::{audio::Controls, capture::Target, config_path, engine::{self, Engine}, local_time, log, log_path, now, shell::{self, clips_folder}, wide};
 use super::{discord::Presence, overlay::{Overlay, Place}};
 use crate::discord::Activity;
+use crate::fivem::{self, Ask};
 use crate::update::{self as upd, Release};
 use crate::toast::{Mark, Toast, GREY, RED};
 use egui_phosphor::regular as icon;
@@ -33,6 +34,7 @@ const WM_SAVED: u32 = WM_APP + 2;
 const BALLOON_CLICK: u32 = WM_USER + 5;
 const WM_CLEANED: u32 = WM_APP + 3;
 const WM_UPDATE: u32 = WM_APP + 4;
+const WM_FIVEM: u32 = WM_APP + 5;
 /// Co tyle sprawdzamy kosz, limit i wolne miejsce.
 const CLEAN_EVERY: i64 = 15 * 60 * TICKS_PER_SEC;
 
@@ -45,6 +47,8 @@ const M_RECORD: usize = 6;
 
 /// Gra, dla której nagrywamy. Uchwyt procesu w `win` pozwala zauważyć jej zamknięcie.
 struct Game {
+    /// Klucz ustawień tej gry.
+    key: String,
     win: shell::WindowInfo,
     monitor: isize,
     name: String,
@@ -67,6 +71,8 @@ impl Recording {
 struct App {
     hwnd: HWND,
     cfg: Config,
+    /// Ustawienia z poprawkami dla bieżącej gry; z nimi pracuje silnik.
+    live: Config,
     engine: Option<Engine>,
     game: Option<Game>,
     paused: bool,
@@ -99,7 +105,12 @@ struct App {
     update_at: i64,
     checking: bool,
     update: Option<Release>,
+    fivem: Option<fivem::Server>,
+    asked: fivem::Queue,
 }
+
+/// Prośba z serwera FiveM i droga na odpowiedź.
+struct Asked(Ask, mpsc::Sender<fivem::Answer>);
 
 struct Cleaned {
     files: usize,
@@ -108,6 +119,8 @@ struct Cleaned {
 
 struct Saved {
     screen: bool,
+    /// Nazwa od serwera FiveM.
+    note: String,
     result: Result<(PathBuf, f64, u64), String>,
 }
 
@@ -157,8 +170,8 @@ fn foreground_game(cfg: &Config, known: Option<&Game>) -> Option<Game> {
             return None;
         }
         let win = shell::window_info(hwnd)?;
-        let name = cfg.match_game(&win.exe, &win.class, &win.title)?;
-        Some(Game { win, monitor: MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY).0 as isize, name })
+        let (key, name) = cfg.find_game(&win.exe, &win.class, &win.title)?;
+        Some(Game { key, win, monitor: MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY).0 as isize, name })
     }
 }
 
@@ -192,7 +205,7 @@ impl App {
 
     fn tip(&self) -> String {
         match self.status() {
-            ('N', what) => tf("recording {0}. {1} saves a clip ({2}).", &[format!("{what}"), format!("{}", self.cfg.skrot), format!("{}", self.cfg.length_text())]),
+            ('N', what) => tf("recording {0}. {1} saves a clip ({2}).", &[format!("{what}"), format!("{}", self.cfg.skrot), self.live.length_text()]),
             (_, text) => text,
         }
     }
@@ -386,7 +399,7 @@ impl App {
         }
         if self.engine.is_none() {
             let target = self.game.as_ref().map_or(Target::Index(self.cfg.monitor), |g| Target::Monitor(g.monitor));
-            match Engine::start(&self.cfg, target, &self.controls) {
+            match Engine::start(&self.live, target, &self.controls) {
                 Ok(e) => self.engine = Some(e),
                 Err(e) => return self.balloon(t("Recording didn't start"), &format!("{e:#}"), true),
             }
@@ -403,7 +416,7 @@ impl App {
                 let n = std::fs::metadata(&path).map_or(0, |m| m.len());
                 (path, s, n)
             });
-            post(hwnd, WM_SAVED, Saved { screen: true, result: result.map_err(|e| format!("{e:#}")) });
+            post(hwnd, WM_SAVED, Saved { screen: true, note: String::new(), result: result.map_err(|e| format!("{e:#}")) });
         });
         self.rec = Some(Recording { tx, started: now(), paused: 0, pause_from: None });
         log("screen recording started");
@@ -486,7 +499,7 @@ impl App {
         let Some(place) = self.place() else { return };
         let mut text = match &self.rec {
             Some(r) => format!("REC {}:{:02}", r.seconds() / 60, r.seconds() % 60),
-            None if self.engine.is_some() => self.cfg.length_text(),
+            None if self.engine.is_some() => self.live.length_text(),
             _ => t("Paused").into(),
         };
         let dot = if self.rec.is_some() { RED } else if self.engine.is_some() { crate::ui::accent_rgb(&self.cfg.akcent) } else { GREY };
@@ -557,6 +570,80 @@ impl App {
         self.draw_overlay();
         self.show_on_discord();
         self.keep_updated();
+        self.server_clips();
+    }
+
+    /// Przechodzi na ustawienia bieżącej gry. Bufor zaczyna się od nowa tylko, gdy zmienia się obraz albo dźwięk.
+    fn settle(&mut self) {
+        let new = self.game.as_ref().map_or_else(|| self.cfg.clone(), |g| self.cfg.for_game(&g.key));
+        let restart = self.live.needs_restart(&new);
+        self.live = new;
+        shell::own_telemetry().seconds.store(self.live.sekundy, Relaxed);
+        if restart && self.rec.is_some() {
+            self.restart_later = true;
+        } else if restart {
+            self.stop();
+            self.retry_at = 0;
+            self.shown_error.clear();
+        } else if let Some(e) = &self.engine {
+            e.ring.lock().unwrap().set_seconds(self.live.sekundy);
+        }
+    }
+
+    /// Łącze dla serwerów FiveM działa tylko po włączeniu w ustawieniach.
+    fn listen(&mut self) {
+        if self.cfg.fivem == self.fivem.is_some() {
+            return;
+        }
+        self.fivem = None;
+        self.asked.clear();
+        let mut state = fivem::OFF;
+        if self.cfg.fivem {
+            let hwnd = self.hwnd.0 as isize;
+            let ask = move |a| {
+                let (tx, rx) = mpsc::channel();
+                post(hwnd, WM_FIVEM, Asked(a, tx));
+                rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(Err("ReClip is busy"))
+            };
+            match fivem::Server::start(fivem::PORT, ask) {
+                Ok(s) => {
+                    self.fivem = Some(s);
+                    state = fivem::READY;
+                }
+                Err(e) => {
+                    // Próbujemy co sekundę, a mówimy raz.
+                    state = fivem::BUSY;
+                    if shell::own_telemetry().fivem.load(Relaxed) != state {
+                        log(&format!("FiveM: {e:#}"));
+                    }
+                }
+            }
+        }
+        shell::own_telemetry().fivem.store(state, Relaxed);
+    }
+
+    fn ask(&mut self, a: Ask) -> fivem::Answer {
+        shell::own_telemetry().fivem.store(fivem::HEARD, Relaxed);
+        if self.game.as_ref().is_none_or(|g| g.key != "fivem") {
+            return Err("FiveM isn't the game being recorded");
+        }
+        if self.engine.is_none() {
+            return Err("not recording");
+        }
+        match a {
+            Ask::Ping => Ok(()),
+            Ask::Clip { reason, delay } => self.asked.add(now() / TICKS_PER_SEC, reason, delay),
+        }
+    }
+
+    fn server_clips(&mut self) {
+        self.listen();
+        if let Some(reason) = self.asked.due(now() / TICKS_PER_SEC) {
+            if self.engine.is_some() {
+                log("clip requested by the FiveM server");
+                self.save_as(reason);
+            }
+        }
     }
 
     /// Sprawdza co 12 godzin, a instaluje dopiero wtedy, gdy nikomu to nie przeszkodzi.
@@ -626,7 +713,7 @@ impl App {
             _ if id.is_empty() => None,
             (Some(r), _) if r.pause_from.is_some() => Some(t("Screen recording paused").to_string()),
             (Some(_), _) => Some(t("Recording the screen").to_string()),
-            (None, Some(_)) => Some(tf("Replay buffer: {0}", &[self.cfg.length_text()])),
+            (None, Some(_)) => Some(tf("Replay buffer: {0}", &[self.live.length_text()])),
             _ => None,
         };
         let details = self.game.as_ref().filter(|_| self.cfg.profil_gra).map_or(String::new(), |g| g.name.clone());
@@ -674,6 +761,8 @@ impl App {
                     self.game = None;
                     self.controls.game_pid.store(0, Relaxed);
                     self.shown_error.clear();
+                    self.asked.clear();
+                    self.settle();
                 }
             }
             if let Some(g) = foreground_game(&self.cfg, self.game.as_ref()) {
@@ -685,11 +774,12 @@ impl App {
                 self.controls.game_pid.store(g.win.pid, Relaxed);
                 shell::save_game_icon(&g.name, &g.win.path);
                 self.game = Some(g);
+                self.settle();
             }
         }
         if self.engine.is_none() && self.wanted() && now() >= self.retry_at {
             let target = self.game.as_ref().map_or(Target::Index(self.cfg.monitor), |g| Target::Monitor(g.monitor));
-            match Engine::start(&self.cfg, target, &self.controls) {
+            match Engine::start(&self.live, target, &self.controls) {
                 Ok(e) => self.engine = Some(e),
                 Err(e) => log(&format!("ERROR starting: {e:#}")),
             }
@@ -701,6 +791,10 @@ impl App {
     }
 
     fn save(&mut self) {
+        self.save_as(String::new());
+    }
+
+    fn save_as(&mut self, note: String) {
         let Some(e) = &self.engine else {
             count(false);
             let why = if !self.cfg.bufor { t("The replay buffer is off.") } else if self.paused { t("Recording is paused.") } else { t("None of the selected games has been detected yet.") };
@@ -716,7 +810,7 @@ impl App {
             // Przy nagrywaniu wszystkiego też wkładamy klip do folderu gry, jeśli ją znamy.
             None => foreground_game(&self.cfg, None).map_or(t("Screen").into(), |g| g.name.clone()),
         };
-        let path = engine::clip_path(&clips_folder(&self.cfg), &game, self.cfg.grupuj);
+        let path = engine::clip_path(&clips_folder(&self.cfg), &game, self.cfg.grupuj, &note);
         if self.cfg.dzwiek_po_zapisie {
             super::audio::clip_saved();
         }
@@ -725,7 +819,7 @@ impl App {
         let hwnd = self.hwnd.0 as isize;
         std::thread::spawn(move || {
             let result = crate::edit::save(&clip, &names, &path).map(|n| (path, clip.seconds(), n)).map_err(|e| format!("{e:#}"));
-            post(hwnd, WM_SAVED, Saved { screen: false, result });
+            post(hwnd, WM_SAVED, Saved { screen: false, note, result });
         });
     }
 
@@ -744,9 +838,10 @@ impl App {
                 }
                 log(&format!("saved {name}, {:.0} MB", bytes as f64 / 1e6));
                 let long = if sec < 60.0 { format!("{sec:.0} s") } else { crate::ui::clock(sec.round()) };
-                let mut about = vec![long];
+                let mut about: Vec<String> = (!s.note.is_empty()).then_some(s.note).into_iter().collect();
+                about.push(long);
                 about.extend((height > 0).then(|| format!("{height}p")));
-                about.push(format!("{} FPS", self.cfg.fps));
+                about.push(format!("{} FPS", self.live.fps));
                 self.toast(if s.screen { t("Screen recording saved") } else { t("Clip saved") }, &about.join("  •  "), Mark::Done);
             }
             Err(e) => {
@@ -762,7 +857,6 @@ impl App {
             Ok(c) => c,
             Err(e) => return self.balloon(t("Settings have an error"), &tf("{0}. The previous ones stay active.", &[format!("{e:#}")]), true),
         };
-        let restart = self.cfg.needs_restart(&c);
         let hotkey = Key::ALL.iter().any(|k| self.cfg.key(*k) != c.key(*k));
         let auto = self.cfg.start_w_tle != c.start_w_tle;
         i18n::set(&c.jezyk);
@@ -771,21 +865,13 @@ impl App {
             shell::set_autostart(true, self.cfg.start_w_tle);
         }
         // Gra mogła zostać odznaczona na liście.
-        if self.cfg.zawsze || self.game.as_ref().is_some_and(|g| self.cfg.match_game(&g.win.exe, &g.win.class, &g.win.title).is_none()) {
+        if self.cfg.zawsze || self.game.as_ref().is_some_and(|g| self.cfg.find_game(&g.win.exe, &g.win.class, &g.win.title).is_none_or(|f| f.0 != g.key)) {
             if !self.cfg.zawsze && self.rec.is_none() {
                 self.stop();
             }
             self.game = None;
         }
-        if restart && self.rec.is_some() {
-            self.restart_later = true;
-        } else if restart {
-            self.stop();
-            self.retry_at = 0;
-            self.shown_error.clear();
-        } else if let Some(e) = &self.engine {
-            e.ring.lock().unwrap().set_seconds(self.cfg.sekundy);
-        }
+        self.settle();
         if hotkey {
             self.hotkey_off_until = 0;
             self.release_keys();
@@ -885,6 +971,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let r = *Box::from_raw(lp.0 as *mut Result<Option<Release>, String>);
             with(|a| a.update_checked(r));
         }
+        WM_FIVEM => {
+            let Asked(a, tx) = *Box::from_raw(lp.0 as *mut Asked);
+            if let Some(r) = with(|x| x.ask(a)) {
+                let _ = tx.send(r);
+            }
+        }
         WM_TRAY => match lp.0 as u32 {
             WM_LBUTTONUP => shell::show_window(),
             WM_RBUTTONUP => menu(hwnd),
@@ -948,6 +1040,7 @@ pub fn run(open_window: bool) -> Result<bool> {
         let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), shell::RECORDER_CLASS, w!("C|"), WS_OVERLAPPED, 0, 0, 0, 0, None, None, Some(inst.into()), None)?;
         let mut app = App {
             hwnd,
+            live: cfg.clone(),
             cfg,
             engine: None,
             game: None,
@@ -977,8 +1070,11 @@ pub fn run(open_window: bool) -> Result<bool> {
             update_at: now() + 30 * TICKS_PER_SEC,
             checking: false,
             update: None,
+            fivem: None,
+            asked: Default::default(),
         };
         app.notify(NIM_ADD, None);
+        app.settle();
         let background = app.cfg.start_w_tle;
         match bad {
             Some(e) => app.balloon(t("Settings have an error"), &tf("{0}. Using defaults.", &[format!("{e}")]), true),
@@ -1036,7 +1132,7 @@ pub fn self_test(quiet: bool) -> Result<bool> {
         (None, Some(c)) => {
             let audio: Vec<_> = c.audio.iter().zip(&e.names).map(|(a, n)| format!("{n}: {}", a.len())).collect();
             text += &format!("Audio packets: {}\n", audio.join(", "));
-            let p = engine::clip_path(&clips_folder(&cfg), "Test", cfg.grupuj);
+            let p = engine::clip_path(&clips_folder(&cfg), "Test", cfg.grupuj, "");
             crate::edit::save(&c, &e.names, &p).map(|_| p).map_err(|e| format!("{e:#}"))
         }
     };

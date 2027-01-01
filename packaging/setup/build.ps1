@@ -1,4 +1,4 @@
-# Builds dist\ReClip-Setup.exe, dist\ReClip-portable.zip and dist\ReClip.streamDeckPlugin
+# Builds dist\ReClip-Setup.exe, dist\ReClip-portable.zip, dist\ReClip.streamDeckPlugin and dist\ReClip-FiveM.zip
 # from finished reclip.exe and reclip-streamdeck.exe (in the same folder).
 #   build.ps1           -> unsigned files
 #   build.ps1 -Prepare  -> puts the programs to sign in dist\sign (GitHub Actions sends them to SignPath)
@@ -68,7 +68,22 @@ try {
     $zip.Dispose()
 }
 
-$options = "/Qp", "/DVersion=$version", "/DExe=$Exe", "/DDeck=$deck", "/DOutDir=$dist"
+# The resource for FiveM servers: one folder, ready for "resources".
+$fivem = Join-Path $dist "ReClip-FiveM.zip"
+$source = (Resolve-Path (Join-Path $root "packaging/fivem/reclip")).Path
+if (Test-Path $fivem) { Remove-Item $fivem -Force }
+$zip = [IO.Compression.ZipFile]::Open($fivem, "Create")
+try {
+    foreach ($f in Get-ChildItem $source -Recurse -File) {
+        $entry = "reclip/" + $f.FullName.Substring($source.Length + 1).Replace("\", "/")
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $entry)
+    }
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root "LICENSE"), "reclip/LICENSE")
+} finally {
+    $zip.Dispose()
+}
+
+$options = "/Qp", "/DVersion=$version", "/DExe=$Exe", "/DDeck=$deck", "/DFiveM=$fivem", "/DOutDir=$dist"
 $script = Join-Path $PSScriptRoot "reclip.iss"
 
 if ($Prepare) {
@@ -104,6 +119,7 @@ $portable = Join-Path $root "target/portable"
 New-Item -ItemType Directory -Force $portable | Out-Null
 Copy-Item $Exe (Join-Path $portable "reclip.exe") -Force
 Copy-Item $deck $portable -Force
+Copy-Item $fivem $portable -Force
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $portable "LICENSE.txt") -Force
 Copy-Item (Join-Path $root "THIRD-PARTY.txt") $portable -Force
 Copy-Item (Join-Path $root "PRIVACY.md") (Join-Path $portable "PRIVACY.txt") -Force

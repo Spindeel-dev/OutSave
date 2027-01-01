@@ -254,8 +254,9 @@ fn video(cfg: &Config, target: Target, ring: &Mutex<Ring>, stop: &Event, stats: 
 }
 
 /// Bez podziału na gry nazwa gry i tak zostaje na początku nazwy pliku.
-pub fn clip_path(folder: &Path, game: &str, group: bool) -> PathBuf {
-    free_name(&if group { folder.join(game) } else { folder.to_path_buf() }, &stamped(game))
+/// Dopisek po dacie biblioteka pokazuje jako tytuł.
+pub fn clip_path(folder: &Path, game: &str, group: bool, note: &str) -> PathBuf {
+    free_name(&if group { folder.join(game) } else { folder.to_path_buf() }, format!("{} {note}", stamped(game)).trim_end())
 }
 pub fn stamped(name: &str) -> String {
     let t = super::local_time();

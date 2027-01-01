@@ -1,6 +1,6 @@
 //! Okna eksportu i udostępniania.
 use super::{clock, editor::ExportJob, library::{tag, About}, size_text, style::*, sys, widgets::*};
-use crate::{config::safe_name, edit::{self, Loaded}, export::Plan, i18n::{t, tf}};
+use crate::{config::{safe_name, Channel}, edit::{self, Loaded}, export::Plan, i18n::{t, tf}, send};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, Layout, Rect, RichText, Sense, StrokeKind, TextureHandle, Ui};
 use egui_phosphor::regular as icon;
 use std::{
@@ -39,6 +39,67 @@ impl Drop for Work {
     fn drop(&mut self) {
         self.stop.store(true, Relaxed);
     }
+}
+
+/// Zmniejszenie pliku, jeśli trzeba, i wysłanie go na kanał.
+struct Sending {
+    /// Promile; zmniejszanie liczone od zera, wysyłka od 1000.
+    done: Arc<AtomicU32>,
+    small: bool,
+    stop: Arc<AtomicBool>,
+    result: Arc<Mutex<Option<Result<Option<String>, String>>>>,
+}
+impl Sending {
+    fn start(ctx: &egui::Context, address: String, path: PathBuf, plan: Option<(Arc<Loaded>, Plan)>, name: String, text: String) -> Sending {
+        let w = Sending { done: Default::default(), small: plan.is_some(), stop: Default::default(), result: Default::default() };
+        let (d, s, r, ctx) = (w.done.clone(), w.stop.clone(), w.result.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            sys::thread_init();
+            let tell = |base: u32, p: f32| {
+                d.store(base + (p * 999.0) as u32, Relaxed);
+                ctx.request_repaint();
+                !s.load(Relaxed)
+            };
+            let x = match plan {
+                None => sys::send_clip(&address, &path, &name, &text, &|p| tell(1000, p)),
+                Some((l, p)) => {
+                    let to = sys::temp_clip();
+                    let x = sys::export(l, &p, &to, &|p| tell(0, p)).and_then(|_| sys::send_clip(&address, &to, &name, &text, &|p| tell(1000, p)));
+                    let _ = std::fs::remove_file(&to);
+                    x
+                }
+            };
+            *r.lock().unwrap() = Some(x);
+            ctx.request_repaint();
+        });
+        w
+    }
+    /// (czy jeszcze zmniejsza, postęp)
+    fn now(&self) -> (bool, f32) {
+        let d = self.done.load(Relaxed);
+        (self.small && d < 1000, (d % 1000) as f32 / 1000.0)
+    }
+}
+impl Drop for Sending {
+    fn drop(&mut self) {
+        self.stop.store(true, Relaxed);
+    }
+}
+
+fn percent(p: f32) -> String {
+    format!("{:.0}", p * 100.0)
+}
+
+/// Rozmiary plików przyjmowane przez serwery Discorda.
+pub fn limits() -> Vec<(u32, String)> {
+    send::LIMITS.iter().map(|&m| {
+        let n = m.to_string();
+        (m, match m {
+            50 => tf("Up to {0} MB (boost level {1})", &[n, "2".into()]),
+            100 => tf("Up to {0} MB (boost level {1})", &[n, "3".into()]),
+            _ => tf("Up to {0} MB", &[n]),
+        })
+    }).collect()
 }
 
 fn picture(ui: &mut Ui, size: egui::Vec2, tex: Option<&TextureHandle>, time: f64, aspect: Option<(u32, u32)>) {
@@ -308,7 +369,14 @@ fn size_rate(b: u32) -> String {
 
 pub struct Share {
     pub path: PathBuf,
-    link: bool,
+    discord: bool,
+    /// Wybrany kanał, wiadomość i trwająca wysyłka.
+    channel: usize,
+    text: String,
+    sending: Option<Sending>,
+    sent: Option<Result<Option<String>, String>>,
+    /// Użytkownik chce dodać kanał w ustawieniach.
+    pub settings: bool,
     /// 0 = bez zmniejszania, inaczej MB.
     limit: u64,
     loaded: Option<Result<Arc<Loaded>, String>>,
@@ -317,11 +385,11 @@ pub struct Share {
 }
 
 impl Share {
-    pub fn new(path: PathBuf) -> Share {
-        Share { path, link: std::env::var_os("RECLIP_LINK").is_some(), limit: 0, loaded: None, work: None, note: None }
+    pub fn new(path: PathBuf, discord: bool) -> Share {
+        Share { path, discord: discord || std::env::var_os("RECLIP_LINK").is_some(), channel: 0, text: String::new(), sending: None, sent: None, settings: false, limit: 0, loaded: None, work: None, note: None }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, about: Option<About>, tex: Option<TextureHandle>, _folder: &Path) -> bool {
+    pub fn show(&mut self, ctx: &egui::Context, about: Option<About>, tex: Option<TextureHandle>, channels: &mut [Channel]) -> bool {
         if let Some(w) = &self.work {
             let done = w.result.lock().unwrap().take();
             if let Some(r) = done {
@@ -353,11 +421,120 @@ impl Share {
             let y = ui.cursor().top();
             ui.painter().hline(ui.max_rect().x_range(), y, line(1.0, EDGE));
             ui.add_space(4.0);
-            tabs(ui, &mut self.link, &[(true, icon::LINK, t("Link")), (false, icon::FILE, t("File"))], true);
+            ui.add_enabled_ui(self.sending.is_none() && self.work.is_none(), |ui| tabs(ui, &mut self.discord, &[(true, icon::DISCORD_LOGO, "Discord"), (false, icon::FILE, t("File"))], true));
             ui.add_space(12.0);
-            open = if self.link { link_tab(ui) } else { self.file_tab(ui, l) };
+            open = if self.discord {
+                let name = about.as_ref().map_or_else(|| self.path.file_stem().unwrap_or_default().to_string_lossy().to_string(), |a| format!("{} {}", a.game, a.title));
+                self.discord_tab(ui, l, channels, name.trim())
+            } else {
+                self.file_tab(ui, l)
+            };
         });
-        open && !(closed && self.work.is_none())
+        open && !(closed && self.work.is_none() && self.sending.is_none())
+    }
+
+    fn discord_tab(&mut self, ui: &mut Ui, l: Result<Arc<Loaded>, String>, channels: &mut [Channel], name: &str) -> bool {
+        let mut open = true;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if let Some(r) = self.sending.as_ref().and_then(|s| s.result.lock().unwrap().take()) {
+            self.sending = None;
+            self.sent = Some(r);
+        }
+        let Some(c) = channels.get(self.channel).cloned() else {
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(muted(t("Send clips to a channel on your Discord server with one click. Add the channel once in settings."))).wrap());
+            ui.add_space(20.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if button_h(ui, 42.0, Kind::Main, icon::PLUS, t("Add channel"), true).clicked() {
+                    self.settings = true;
+                    open = false;
+                }
+                ui.add_space(6.0);
+                if button_h(ui, 42.0, Kind::Plain, "", t("Close"), true).clicked() {
+                    open = false;
+                }
+            });
+            return open;
+        };
+        let idle = self.sending.is_none();
+        ui.add_enabled_ui(idle, |ui| {
+            option(ui, icon::HASH, t("Channel"), |ui| {
+                let o: Vec<_> = channels.iter().enumerate().map(|(i, c)| (i, c.nazwa.clone())).collect();
+                if select(ui, 262.0, &mut self.channel, &o) {
+                    self.sent = None;
+                }
+            });
+            option(ui, icon::FILE_VIDEO, t("File size"), |ui| {
+                if select(ui, 262.0, &mut channels[self.channel.min(channels.len() - 1)].limit, &limits()) {
+                    self.sent = None;
+                }
+            });
+            ui.add_space(8.0);
+            let e = egui::TextEdit::multiline(&mut self.text).desired_rows(2).desired_width(f32::INFINITY).margin(egui::Margin::symmetric(13, 10)).char_limit(send::TEXT);
+            ui.add(e.hint_text(muted(t("Message (optional)"))));
+        });
+        let limit = c.limit as u64 * 1_000_000;
+        let mut plan = None;
+        let mut ok = l.is_ok();
+        let hint = match &l {
+            Err(e) => e.clone(),
+            Ok(l) => {
+                let whole = Plan::whole(l);
+                let bytes = std::fs::metadata(&self.path).map_or(0, |m| m.len());
+                if bytes <= limit {
+                    tf("Sends the original file ({0}).", &[size_text(bytes)])
+                } else if let Some(p) = whole.fit(limit, l.clip.width, l.clip.height) {
+                    let s = tf("Sends a smaller copy: {0}p, {1} FPS.", &[p.height.to_string(), p.fps.to_string()]);
+                    plan = Some((l.clone(), p));
+                    s
+                } else {
+                    ok = false;
+                    t("This clip is too long for that size. Trim it first.").into()
+                }
+            }
+        };
+        ui.add_space(12.0);
+        match (&self.sending, &self.sent) {
+            (Some(s), _) => {
+                let (small, part) = s.now();
+                ui.label(muted(if small { tf("Making the file smaller: {0}%", &[percent(part)]) } else { tf("Sending: {0}%", &[percent(part)]) }));
+                ui.add_space(12.0);
+                bar(ui, 572.0, 8.0, part, accent());
+            }
+            (_, Some(Ok(_))) => drop(ui.label(RichText::new(format!("{}  {}", icon::CHECK, tf("Sent to {0}.", &[c.nazwa.clone()]))).color(accent_text()))),
+            (_, Some(Err(e))) => drop(ui.add(egui::Label::new(RichText::new(e).color(WARN)).wrap())),
+            _ => drop(ui.add(egui::Label::new(muted(hint)).wrap())),
+        }
+        ui.add_space(24.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if !idle {
+                if button_h(ui, 42.0, Kind::Plain, "", t("Cancel"), true).clicked() {
+                    self.sending = None;
+                }
+                return;
+            }
+            if let Some(Ok(link)) = &self.sent {
+                if button_h(ui, 42.0, Kind::Main, "", t("Done"), true).clicked() {
+                    open = false;
+                }
+                if let Some(u) = link {
+                    ui.add_space(6.0);
+                    if button_h(ui, 42.0, Kind::Plain, icon::LINK, t("Copy message link"), true).clicked() {
+                        ui.ctx().copy_text(u.clone());
+                    }
+                }
+                return;
+            }
+            if button_h(ui, 42.0, Kind::Main, icon::PAPER_PLANE_RIGHT, t("Send"), ok).clicked() {
+                self.sent = None;
+                self.sending = Some(Sending::start(ui.ctx(), c.adres.clone(), self.path.clone(), plan, name.to_string(), self.text.clone()));
+            }
+            ui.add_space(6.0);
+            if button_h(ui, 42.0, Kind::Plain, "", t("Close"), true).clicked() {
+                open = false;
+            }
+        });
+        open
     }
 
     fn file_tab(&mut self, ui: &mut Ui, l: Result<Arc<Loaded>, String>) -> bool {
@@ -369,8 +546,8 @@ impl Share {
             option(ui, icon::FILE_VIDEO, t("File size"), |ui| {
                 let o = [
                     (0, t("Original").to_string()),
-                    (10, t("Up to 10 MB (free Discord)").into()),
-                    (25, tf("Up to {0} MB", &["25".into()])),
+                    (10, tf("Up to {0} MB", &["10".into()])),
+                    (20, t("Up to 20 MB (free Discord)").into()),
                     (50, tf("Up to {0} MB", &["50".into()])),
                     (100, tf("Up to {0} MB", &["100".into()])),
                 ];
@@ -444,31 +621,4 @@ fn option(ui: &mut Ui, i: &str, name: &str, f: impl FnOnce(&mut Ui)) {
             ui.add(egui::Label::new(RichText::new(name).size(15.0)).truncate());
         });
     });
-}
-
-/// Linki wymagają serwera, na który trafi klip. Dopóki go nie ma, pola są nieaktywne.
-fn link_tab(ui: &mut Ui) -> bool {
-    let mut open = true;
-    ui.spacing_mut().item_spacing.y = 0.0;
-    ui.add_enabled_ui(false, |ui| {
-        option(ui, icon::GLOBE, t("Access"), |ui| drop(select_box(ui, 224.0, "", t("Anyone with the link"))));
-        option(ui, icon::CLOCK, t("Link expires"), |ui| drop(select_box(ui, 224.0, "", t("7 days"))));
-        option(ui, icon::DOWNLOAD_SIMPLE, t("Allow downloading"), |ui| {
-            toggle(ui, t("Allow downloading"), &mut true);
-        });
-    });
-    ui.add_space(8.0);
-    let y = ui.cursor().top();
-    ui.painter().hline(ui.max_rect().x_range(), y, line(1.0, EDGE));
-    ui.add_space(12.0);
-    ui.add(egui::Label::new(muted(t("Links aren't available yet, because they need a server for the clips. Use the File tab."))).wrap());
-    ui.add_space(16.0);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        button_h(ui, 42.0, Kind::Main, icon::LINK, t("Create link"), false);
-        ui.add_space(6.0);
-        if button_h(ui, 42.0, Kind::Plain, "", t("Close"), true).clicked() {
-            open = false;
-        }
-    });
-    open
 }

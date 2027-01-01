@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.reclip.recorder",
   "Name": "ReClip",
-  "Version": "0.7.4.0",
+  "Version": "0.8.0.0",
   "Author": "ReClip open source project",
   "Description": "Save clips, record the screen and mute your microphone in ReClip clips. Needs ReClip on the same PC.",
   "Category": "ReClip",

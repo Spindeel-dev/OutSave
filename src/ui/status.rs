@@ -88,7 +88,7 @@ impl Window {
             State::Off => t("ReClip is off").into(),
         };
         let sub = match s {
-            State::Recording => tf("{0} saves the last {1}.", &[self.saved.skrot.clone(), self.saved.length_text()]),
+            State::Recording => tf("{0} saves the last {1}.", &[self.saved.skrot.clone(), self.clip_length()]),
             State::Saving => t("Recording continues.").into(),
             State::Waiting => t("Recording starts by itself when you launch a selected game.").into(),
             State::Paused => t("The buffer stays empty until you resume.").into(),
