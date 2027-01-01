@@ -1,4 +1,4 @@
-use crate::{discord, games, i18n::{t, tf}, send};
+use crate::{codec::Codec, discord, games, i18n::{t, tf}, send};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -138,6 +138,7 @@ pub struct Config {
 
     /// Bufor powtórek. Wyłączony: tylko nagrania ekranu na żądanie.
     pub bufor: bool,
+    pub kodek: Codec,
     /// Nazwa kodera; pusta = najlepszy na karcie, "cpu" = procesor.
     pub koder: String,
     /// Identyfikatory urządzeń; puste = domyślne w Windows.
@@ -177,6 +178,9 @@ pub struct Config {
 
     /// Serwer FiveM może poprosić o zapis klipu.
     pub fivem: bool,
+    /// Klipy z rund w CS2, od tylu zabójstw.
+    pub cs2: bool,
+    pub cs2_od: u32,
 
     /// Sprawdzanie GitHuba i instalowanie nowych wersji bez pytania.
     pub aktualizacje: bool,
@@ -218,6 +222,7 @@ impl Default for Config {
             skala: 100,
             motyw: "ciemny".into(),
             bufor: true,
+            kodek: Codec::H264,
             koder: String::new(),
             wyjscie: String::new(),
             wejscie: String::new(),
@@ -248,6 +253,8 @@ impl Default for Config {
             profil_gra: true,
             discord_id: String::new(),
             fivem: false,
+            cs2: false,
+            cs2_od: 2,
             aktualizacje: true,
             grupuj: true,
             // Kasowanie plików włącza dopiero użytkownik.
@@ -419,6 +426,9 @@ impl Config {
                 bail!("glosnosc_{n}: allowed 0.0-4.0");
             }
         }
+        if !(1..=5).contains(&c.cs2_od) {
+            bail!("cs2_od: allowed 1-5");
+        }
         if !(1..=100_000).contains(&c.limit_gb) {
             bail!("limit_gb: allowed 1-100000");
         }
@@ -493,6 +503,7 @@ impl Config {
             fps: c.fps,
             bitrate_mbps: c.bitrate_mbps,
             kursor: c.kursor,
+            kodek: c.kodek,
             koder: c.koder.clone(),
             wyjscie: c.wyjscie.clone(),
             wejscie: c.wejscie.clone(),

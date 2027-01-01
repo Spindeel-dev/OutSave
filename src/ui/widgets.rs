@@ -338,7 +338,7 @@ pub fn toggle_row(ui: &mut Ui, name: &str, hint: &str, on: &mut bool) -> bool {
 /// Głośność w procentach na suwaku.
 pub fn volume_row(ui: &mut Ui, name: &str, v: &mut f32, max: f32) -> bool {
     row(ui, name, "", |ui| {
-        let w = (ui.available_width() - 160.0).clamp(90.0, 240.0);
+        let w = (ui.available_width() - 190.0).clamp(90.0, 240.0);
         ui.allocate_ui_with_layout(vec2(44.0, 30.0), Layout::right_to_left(Align::Center), |ui| {
             ui.set_min_width(44.0);
             ui.label(RichText::new(format!("{:.0}%", *v * 100.0)).size(14.5));

@@ -1,5 +1,5 @@
 //! Składa klip z prawdziwego strumienia H.264/AAC i zapisuje do $RECLIP_OUT.
-use reclip::{h264, ring::*, mp4, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
+use reclip::{codec, ring::*, mp4, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 
 #[test]
 fn mux_real_streams() {
@@ -16,7 +16,7 @@ fn mux_real_streams() {
     let mut k = 0i64;
     for (i, w) in cuts.windows(2).enumerate() {
         let pts = base + i as i64 * TICKS_PER_SEC / 60;
-        let au = h264::to_avcc(&h[w[0]..w[1]], &mut r.params).unwrap();
+        let au = codec::to_sample(&h[w[0]..w[1]], &mut r.params).unwrap();
         loop {
             let t = base + 50_000 + k * AAC_FRAME as i64 * TICKS_PER_SEC / SAMPLE_RATE as i64;
             if t > pts || ap + 7 > a.len() { break }

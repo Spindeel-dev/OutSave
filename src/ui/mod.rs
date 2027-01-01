@@ -3,6 +3,7 @@ mod dialogs;
 mod editor;
 mod library;
 mod media;
+mod movie;
 mod settings;
 mod status;
 mod style;
@@ -46,6 +47,7 @@ pub enum Open {
     Watch(PathBuf),
     Edit(PathBuf),
     Share(PathBuf),
+    Montage(Vec<PathBuf>),
 }
 
 /// Dokąd chciał przejść użytkownik, gdy zatrzymały go niezapisane ustawienia.
@@ -66,6 +68,7 @@ pub struct Window {
     trash: trash::Trash,
     watch: Option<watch::Watch>,
     editor: Option<editor::Editor>,
+    montage: Option<movie::Montage>,
     pub export: Option<dialogs::Export>,
     pub share: Option<dialogs::Share>,
     live: status::Live,
@@ -177,6 +180,7 @@ impl Window {
             trash: Default::default(),
             watch: None,
             editor: None,
+            montage: None,
             export: None,
             share: None,
             live: Default::default(),
@@ -201,6 +205,10 @@ impl Window {
 
     pub fn open(&mut self, ctx: &egui::Context, o: Open) {
         match o {
+            Open::Montage(v) => {
+                (self.watch, self.editor) = (None, None);
+                self.montage = Some(movie::Montage::new(ctx, v, &self.library));
+            }
             Open::Watch(p) => {
                 self.editor = None;
                 self.watch = Some(watch::Watch::open(ctx, &p));
@@ -336,7 +344,7 @@ impl Window {
             ui.memory_mut(|m| m.request_focus(id));
         }
         // Pisanie w wyszukiwarce zawsze prowadzi do listy klipów.
-        if was != self.library.search && !self.library.search.is_empty() && (self.page != Page::Clips || self.watch.is_some() || self.editor.is_some()) {
+        if was != self.library.search && !self.library.search.is_empty() && (self.page != Page::Clips || self.watch.is_some() || self.editor.is_some() || self.montage.is_some()) {
             let f = if self.page == Page::Clips { self.library.filter.clone() } else { Filter::All };
             self.leave(Go::Clips(f));
         }
@@ -411,6 +419,7 @@ impl Window {
         self.stop_capture();
         self.watch = None;
         self.editor = None;
+        self.montage = None;
         match to {
             Go::Clips(f) => {
                 self.library.filter = f;
@@ -513,6 +522,7 @@ impl Window {
         if self.page != Page::Settings {
             self.watch = None;
             self.editor = None;
+            self.montage = None;
             self.lists.refresh();
         }
         self.page = Page::Settings;
@@ -560,6 +570,14 @@ impl Window {
             match self.page {
                 Page::Clips if self.editor.is_some() => self.editor_page(ui),
                 Page::Clips if self.watch.is_some() => self.watch_page(ui),
+                Page::Clips if self.montage.is_some() => match self.montage.as_mut().unwrap().show(ui, &mut self.library, &self.saved) {
+                    movie::Exit::Stay => {}
+                    movie::Exit::Back => self.montage = None,
+                    movie::Exit::Watch(p) => {
+                        self.montage = None;
+                        self.open(ctx, Open::Watch(p));
+                    }
+                },
                 Page::Clips => {
                     if let Some(o) = self.library.show(ui, &self.saved.skrot) {
                         self.open(ctx, o);

@@ -18,7 +18,7 @@ fn main() {
         w.game = std::env::var("RECLIP_GAME").ok().map(|g| (g.clone(), g));
         if let Some((k, p)) = a[1].split_once(':') {
             let p = p.into();
-            w.open(&c.egui_ctx, match k { "edit" => Open::Edit(p), "share" => Open::Share(p), _ => Open::Watch(p) });
+            w.open(&c.egui_ctx, match k { "montage" => Open::Montage(a[1].split(':').skip(1).map(Into::into).collect()), "edit" => Open::Edit(p), "share" => Open::Share(p), _ => Open::Watch(p) });
         }
         w
     };

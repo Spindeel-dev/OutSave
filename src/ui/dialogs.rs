@@ -1,6 +1,6 @@
 //! Okna eksportu i udostępniania.
 use super::{clock, editor::ExportJob, library::{tag, About}, size_text, style::*, sys, widgets::*};
-use crate::{config::{safe_name, Channel}, edit::{self, Loaded}, export::Plan, i18n::{t, tf}, send};
+use crate::{codec::Codec, config::{safe_name, Channel}, edit::{self, Loaded}, export::Plan, i18n::{t, tf}, send};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, Layout, Rect, RichText, Sense, StrokeKind, TextureHandle, Ui};
 use egui_phosphor::regular as icon;
 use std::{
@@ -9,19 +9,24 @@ use std::{
 };
 
 /// Kodowanie w tle z postępem i przerwaniem.
-struct Work {
+pub struct Work {
     done: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
-    result: Arc<Mutex<Option<Result<(), String>>>>,
-    to: PathBuf,
+    pub result: Arc<Mutex<Option<Result<(), String>>>>,
+    pub to: PathBuf,
 }
 impl Work {
     fn start(ctx: &egui::Context, l: Arc<Loaded>, plan: Plan, to: PathBuf) -> Work {
+        let file = to.clone();
+        Work::run(ctx, to, move |p| sys::export(l, &plan, &file, p))
+    }
+    /// Dowolna praca z postępem; `f` dostaje funkcję, która zwraca `false` po przerwaniu.
+    pub fn run(ctx: &egui::Context, to: PathBuf, f: impl FnOnce(&(dyn Fn(f32) -> bool + Sync)) -> Result<(), String> + Send + 'static) -> Work {
         let w = Work { done: Default::default(), stop: Default::default(), result: Default::default(), to };
-        let (d, s, r, to, ctx) = (w.done.clone(), w.stop.clone(), w.result.clone(), w.to.clone(), ctx.clone());
+        let (d, s, r, ctx) = (w.done.clone(), w.stop.clone(), w.result.clone(), ctx.clone());
         std::thread::spawn(move || {
             sys::thread_init();
-            let x = sys::export(l, &plan, &to, &|p| {
+            let x = f(&|p| {
                 d.store((p * 1000.0) as u32, Relaxed);
                 ctx.request_repaint();
                 !s.load(Relaxed)
@@ -31,7 +36,7 @@ impl Work {
         });
         w
     }
-    fn part(&self) -> f32 {
+    pub fn part(&self) -> f32 {
         self.done.load(Relaxed) as f32 / 1000.0
     }
 }
@@ -481,10 +486,14 @@ impl Share {
             Ok(l) => {
                 let whole = Plan::whole(l);
                 let bytes = std::fs::metadata(&self.path).map_or(0, |m| m.len());
-                if bytes <= limit {
+                let new = l.clip.params.codec != Codec::H264;
+                if bytes <= limit && !new {
                     tf("Sends the original file ({0}).", &[size_text(bytes)])
                 } else if let Some(p) = whole.fit(limit, l.clip.width, l.clip.height) {
-                    let s = tf("Sends a smaller copy: {0}p, {1} FPS.", &[p.height.to_string(), p.fps.to_string()]);
+                    let mut s = tf("Sends a smaller copy: {0}p, {1} FPS.", &[p.height.to_string(), p.fps.to_string()]);
+                    if new {
+                        s += &format!(" {}", t("It's converted to H.264, so it plays for everyone."));
+                    }
                     plan = Some((l.clone(), p));
                     s
                 } else {

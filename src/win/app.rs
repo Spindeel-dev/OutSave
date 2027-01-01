@@ -3,7 +3,7 @@ use crate::i18n::{self, t, tf};
 use super::{audio::Controls, capture::Target, config_path, engine::{self, Engine}, local_time, log, log_path, now, shell::{self, clips_folder}, wide};
 use super::{discord::Presence, overlay::{Overlay, Place}};
 use crate::discord::Activity;
-use crate::fivem::{self, Ask};
+use crate::{cs2, fivem::{self, Ask}};
 use crate::update::{self as upd, Release};
 use crate::toast::{Mark, Toast, GREY, RED};
 use egui_phosphor::regular as icon;
@@ -105,8 +105,13 @@ struct App {
     update_at: i64,
     checking: bool,
     update: Option<Release>,
-    fivem: Option<fivem::Server>,
+    server: Option<fivem::Server>,
     asked: fivem::Queue,
+    /// Włączone w ustawieniach, gdy ostatnio sprawdzaliśmy: (FiveM, CS2).
+    links: (bool, bool),
+    /// Hasło z pliku w folderze CS2.
+    cs2_key: Arc<std::sync::Mutex<String>>,
+    rounds: cs2::Watcher,
 }
 
 /// Prośba z serwera FiveM i droga na odpowiedź.
@@ -590,15 +595,34 @@ impl App {
         }
     }
 
-    /// Łącze dla serwerów FiveM działa tylko po włączeniu w ustawieniach.
+    /// Łącze dla serwerów FiveM i CS2 działa tylko po włączeniu któregoś w ustawieniach.
     fn listen(&mut self) {
-        if self.cfg.fivem == self.fivem.is_some() {
+        let want = (self.cfg.fivem, self.cfg.cs2);
+        let on = want.0 || want.1;
+        if want == self.links && on == self.server.is_some() {
             return;
         }
-        self.fivem = None;
-        self.asked.clear();
-        let mut state = fivem::OFF;
-        if self.cfg.fivem {
+        let was = std::mem::replace(&mut self.links, want);
+        let tell = shell::own_telemetry();
+        if !on {
+            self.server = None;
+        }
+        if was != want {
+            self.asked.clear();
+            self.rounds = Default::default();
+        }
+        if was.1 != want.1 {
+            tell.cs2.store(cs2::OFF, Relaxed);
+            let key = self.cs2_key.clone();
+            // Biblioteka Steama może być na uśpionym dysku, więc nie czekamy na nią.
+            std::thread::spawn(move || {
+                let (k, state) = shell::cs2_setup(want.1);
+                *key.lock().unwrap() = k;
+                shell::own_telemetry().cs2.store(state, Relaxed);
+            });
+        }
+        let mut busy = false;
+        if on && self.server.is_none() {
             let hwnd = self.hwnd.0 as isize;
             let ask = move |a| {
                 let (tx, rx) = mpsc::channel();
@@ -606,23 +630,26 @@ impl App {
                 rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(Err("ReClip is busy"))
             };
             match fivem::Server::start(fivem::PORT, ask) {
-                Ok(s) => {
-                    self.fivem = Some(s);
-                    state = fivem::READY;
-                }
+                Ok(s) => self.server = Some(s),
                 Err(e) => {
                     // Próbujemy co sekundę, a mówimy raz.
-                    state = fivem::BUSY;
-                    if shell::own_telemetry().fivem.load(Relaxed) != state {
-                        log(&format!("FiveM: {e:#}"));
+                    busy = true;
+                    if was != want {
+                        log(&format!("connection for FiveM and CS2: {e:#}"));
                     }
                 }
             }
         }
-        shell::own_telemetry().fivem.store(state, Relaxed);
+        tell.fivem.store(if busy { fivem::BUSY } else if want.0 { fivem::READY } else { fivem::OFF }, Relaxed);
     }
 
     fn ask(&mut self, a: Ask) -> fivem::Answer {
+        if let Ask::Cs2(body) = a {
+            return self.round(&body);
+        }
+        if !self.cfg.fivem {
+            return Err("turned off in ReClip");
+        }
         shell::own_telemetry().fivem.store(fivem::HEARD, Relaxed);
         if self.game.as_ref().is_none_or(|g| g.key != "fivem") {
             return Err("FiveM isn't the game being recorded");
@@ -631,16 +658,33 @@ impl App {
             return Err("not recording");
         }
         match a {
+            Ask::Cs2(_) => Ok(()),
             Ask::Ping => Ok(()),
             Ask::Clip { reason, delay } => self.asked.add(now() / TICKS_PER_SEC, reason, delay),
         }
     }
 
+    /// Stan rundy z CS2. Liczy się tylko wtedy, gdy nagrywamy CS2.
+    fn round(&mut self, body: &[u8]) -> fivem::Answer {
+        let info = cs2::parse(body, &self.cs2_key.lock().unwrap()).filter(|_| self.cfg.cs2).ok_or("wrong token")?;
+        shell::own_telemetry().cs2.store(cs2::HEARD, Relaxed);
+        if self.engine.is_some() && self.game.as_ref().is_some_and(|g| g.key == "cs2") {
+            self.rounds.update(&info, now() / TICKS_PER_SEC, self.cfg.cs2_od as i64);
+        }
+        Ok(())
+    }
+
     fn server_clips(&mut self) {
         self.listen();
+        if self.links.1 {
+            let (t, least, buffer) = (now() / TICKS_PER_SEC, self.cfg.cs2_od as i64, self.live.sekundy as i64);
+            if let Some(name) = self.rounds.due(t, least, buffer) {
+                let _ = self.asked.add(t, name, 0);
+            }
+        }
         if let Some(reason) = self.asked.due(now() / TICKS_PER_SEC) {
             if self.engine.is_some() {
-                log("clip requested by the FiveM server");
+                log("automatic clip");
                 self.save_as(reason);
             }
         }
@@ -762,6 +806,7 @@ impl App {
                     self.controls.game_pid.store(0, Relaxed);
                     self.shown_error.clear();
                     self.asked.clear();
+                    self.rounds = Default::default();
                     self.settle();
                 }
             }
@@ -1070,8 +1115,11 @@ pub fn run(open_window: bool) -> Result<bool> {
             update_at: now() + 30 * TICKS_PER_SEC,
             checking: false,
             update: None,
-            fivem: None,
+            server: None,
             asked: Default::default(),
+            links: (false, false),
+            cs2_key: Default::default(),
+            rounds: Default::default(),
         };
         app.notify(NIM_ADD, None);
         app.settle();

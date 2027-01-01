@@ -2,7 +2,7 @@
 //!
 //! Obraz da się ciąć tylko na klatce kluczowej, więc zostawiamy klatki od poprzedniej kluczowej,
 //! a lista edycji w MP4 każe odtwarzaczowi zacząć dokładnie w wybranym miejscu.
-use crate::{i18n::{t, tf}, h264::ParamSets, mp4, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
+use crate::{codec::{Codec, ParamSets}, i18n::{t, tf}, mp4, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 use anyhow::{bail, ensure, Context, Result};
 use std::{fs::File, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}, sync::Arc};
 
@@ -32,6 +32,37 @@ fn table(d: &[u8], k: usize) -> Option<Vec<Vec<u32>>> {
     let n = be32(d, 4)? as usize;
     let rows = d.get(8..8 + n.checked_mul(k * 4)?)?;
     Some(rows.chunks_exact(k * 4).map(|r| (0..k).map(|i| be32(r, i * 4).unwrap()).collect()).collect())
+}
+
+/// Tablica poprzedzona 2-bajtową długością; oddaje też resztę.
+fn sized(d: &[u8]) -> Option<(Vec<u8>, &[u8])> {
+    let n = u16::from_be_bytes(d.get(..2)?.try_into().ok()?) as usize;
+    Some((d.get(2..2 + n)?.to_vec(), &d[2 + n..]))
+}
+fn avcc(c: &[u8]) -> Option<ParamSets> {
+    let (sps, rest) = sized(c.get(6..)?)?;
+    let (pps, _) = sized(rest.get(1..)?)?;
+    Some(ParamSets { sps, pps, ..Default::default() })
+}
+fn hvcc(c: &[u8]) -> Option<ParamSets> {
+    let mut p = ParamSets::new(Codec::Hevc);
+    let mut d = c.get(23..)?;
+    for _ in 0..c[22] {
+        let kind = d.first()? & 0x3f;
+        // Nasze pliki mają po jednym nagłówku każdego rodzaju.
+        if d.get(1..3)? != [0, 1] {
+            return None;
+        }
+        let (v, rest) = sized(&d[3..])?;
+        match kind {
+            32 => p.vps = v,
+            33 => p.sps = v,
+            34 => p.pps = v,
+            _ => {}
+        }
+        d = rest;
+    }
+    Some(p)
 }
 
 struct Raw {
@@ -109,14 +140,15 @@ fn track(t: &[u8], movie_scale: i64, file: &Arc<File>, len: u64) -> Option<Raw> 
 
     let stsd = get(b"stsd")?.get(8..)?;
     let video = if is_video {
-        let e = find(stsd, &[b"avc1"])?;
+        let (codec, e) = [(Codec::H264, b"avc1"), (Codec::Hevc, b"hvc1"), (Codec::Av1, b"av01")].into_iter().find_map(|(c, n)| Some((c, find(stsd, &[n])?)))?;
         let wh = be32(e, 24)?;
-        let c = find(e.get(78..)?, &[b"avcC"])?;
-        let n = u16::from_be_bytes(c.get(6..8)?.try_into().ok()?) as usize;
-        let sps = c.get(8..8 + n)?.to_vec();
-        let p = c.get(8 + n + 1..)?;
-        let m = u16::from_be_bytes(p.get(..2)?.try_into().ok()?) as usize;
-        Some((ParamSets { sps, pps: p.get(2..2 + m)?.to_vec() }, wh >> 16, wh & 0xFFFF))
+        let more = e.get(78..)?;
+        let params = match codec {
+            Codec::H264 => avcc(find(more, &[b"avcC"])?)?,
+            Codec::Hevc => hvcc(find(more, &[b"hvcC"])?)?,
+            Codec::Av1 => ParamSets { codec, sps: find(more, &[b"av1C"])?.get(4..)?.to_vec(), ..Default::default() },
+        };
+        Some((params, wh >> 16, wh & 0xFFFF))
     } else {
         // Tylko nasz format dźwięku; inny wymagałby przepisania opisu ścieżki.
         find(stsd, &[b"mp4a"])?;
@@ -260,7 +292,7 @@ mod tests {
         let mk = |n: usize| (0..n as i64).map(|i| Packet { pts: i * 213_333, key: true, data: vec![7u8; 20].into() }).collect::<Vec<_>>();
         let c = Clip {
             start: 0, video: mk(50), audio: vec![mk(50)], width: 64, height: 64,
-            params: ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68] },
+            params: ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68], ..Default::default() },
         };
         let mut good = Vec::new();
         mp4::write(&mut good, &c, &["Gra"], 0).unwrap();

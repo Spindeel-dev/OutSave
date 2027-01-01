@@ -36,9 +36,30 @@ pub fn run(l: Arc<Loaded>, plan: &Plan, to: &Path, progress: &(dyn Fn(f32) -> bo
         return Ok(());
     }
     let sound = if plan.sound && !l.clip.audio.is_empty() { audio(&l, plan)? } else { vec![] };
+    let (sw, sh) = (l.clip.width, l.clip.height);
+    let size = plan.size(sw, sh);
+    let out = Target { size, fps: plan.fps, bitrate: plan.bitrate, seconds: plan.seconds(), to };
+    render(&out, &sound, progress, &mut |sink| frames(&l, plan, plan.crop(sw, sh), size, sink))
+}
+
+/// Parametry pliku wynikowego.
+pub struct Target<'a> {
+    pub size: (u32, u32),
+    pub fps: u32,
+    pub bitrate: u32,
+    pub seconds: f64,
+    pub to: &'a Path,
+}
+/// Odbiorca klatek NV12: (obraz, numer).
+pub type Sink<'a> = &'a mut dyn FnMut(&[u8], u64) -> Result<()>;
+/// Źródło klatek; przy drugiej próbie jest wołane od nowa.
+pub type Source<'a> = &'a mut dyn FnMut(Sink) -> Result<()>;
+
+/// Koduje na karcie graficznej, a gdy to się nie uda, na procesorze.
+pub fn render(t: &Target, sound: &[Packet], progress: &(dyn Fn(f32) -> bool + Sync), source: Source) -> Result<()> {
     let mut last = None;
     for hardware in [true, false] {
-        match video(&l, plan, &sound, to, hardware, progress) {
+        match video(t, sound, hardware, progress, source) {
             Ok(()) => return Ok(()),
             Err(e) if hardware && !e.to_string().contains(STOPPED) => {
                 super::log(&format!("export on the graphics card: {e:#}; trying the CPU"));
@@ -54,6 +75,11 @@ pub const STOPPED: &str = "export cancelled";
 
 /// Cały dźwięk wyniku, zakodowany, z czasem liczonym od zera.
 fn audio(l: &Arc<Loaded>, plan: &Plan) -> Result<Vec<Packet>> {
+    aac(&mut |sink| pcm(l, plan, sink))
+}
+
+/// Koduje dźwięk, który `source` oddaje kawałkami.
+pub fn aac(source: &mut dyn FnMut(&mut dyn FnMut(&[[i16; 2]]) -> Result<()>) -> Result<()>) -> Result<Vec<Packet>> {
     let mut enc = Aac::new()?;
     let (mut out, mut fifo) = (Vec::new(), Vec::new());
     // Koder dokłada na początku jedną ramkę rozbiegu, więc cofamy o nią czas.
@@ -69,7 +95,7 @@ fn audio(l: &Arc<Loaded>, plan: &Plan) -> Result<Vec<Packet>> {
         fifo.drain(..whole);
         Ok(())
     };
-    pcm(l, plan, &mut |p| {
+    source(&mut |p| {
         fifo.extend_from_slice(p);
         push(&mut fifo)
     })?;
@@ -101,18 +127,16 @@ pub fn pcm(l: &Arc<Loaded>, plan: &Plan, sink: &mut dyn FnMut(&[[i16; 2]]) -> Re
     Ok(())
 }
 
-fn video(l: &Loaded, plan: &Plan, sound: &[Packet], to: &Path, hardware: bool, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<()> {
-    let (sw, sh) = (l.clip.width, l.clip.height);
-    let crop = plan.crop(sw, sh);
-    let (w, h) = plan.size(sw, sh);
-    let mut enc = Encoder::for_export((w, h), plan.fps, plan.bitrate, hardware)?;
+fn video(t: &Target, sound: &[Packet], hardware: bool, progress: &(dyn Fn(f32) -> bool + Sync), source: Source) -> Result<()> {
+    let to = t.to;
+    let mut enc = Encoder::for_export(t.size, t.fps, t.bitrate, hardware)?;
     let (tx, rx) = mpsc::sync_channel::<Msg>(256);
     let path = to.to_path_buf();
     let tracks = usize::from(!sound.is_empty());
     let writer = std::thread::spawn(move || {
         record::run(rx, &path, &["Mix"][..tracks])
     });
-    let r = encode(l, plan, sound, (crop, w, h), &mut enc, &tx, progress);
+    let r = encode(t, sound, &mut enc, &tx, progress, source);
     let _ = tx.send(Msg::Finish);
     drop(tx);
     let saved = writer.join().map_err(|_| anyhow::anyhow!("writer stopped"))?;
@@ -126,9 +150,10 @@ fn video(l: &Loaded, plan: &Plan, sound: &[Packet], to: &Path, hardware: bool, p
 }
 
 fn encode(
-    l: &Loaded, plan: &Plan, sound: &[Packet], (crop, w, h): ((u32, u32, u32, u32), u32, u32), enc: &mut Encoder,
-    tx: &mpsc::SyncSender<Msg>, progress: &(dyn Fn(f32) -> bool + Sync),
+    t: &Target, sound: &[Packet], enc: &mut Encoder, tx: &mpsc::SyncSender<Msg>,
+    progress: &(dyn Fn(f32) -> bool + Sync), source: Source,
 ) -> Result<()> {
+    let (w, h) = t.size;
     let mut params = Default::default();
     let mut heard = 0;
     let mut forward = |enc: &Encoder, out: &mut Vec<super::encoder::Encoded>| -> Result<()> {
@@ -147,10 +172,10 @@ fn encode(
         Ok(())
     };
     let mut out = Vec::new();
-    let total = plan.seconds();
+    let total = t.seconds;
     let sec = |t: i64| t as f64 / TICKS_PER_SEC as f64;
-    frames(l, plan, crop, (w, h), &mut |nv12, n| {
-        let pts = (n as i128 * TICKS_PER_SEC as i128 / plan.fps as i128) as i64;
+    source(&mut |nv12, n| {
+        let pts = (n as i128 * TICKS_PER_SEC as i128 / t.fps as i128) as i64;
         enc.submit_wait(nv12, pts, &mut out)?;
         forward(enc, &mut out)?;
         if n % 15 == 0 && !progress((sec(pts) / total).min(0.99) as f32) {
@@ -169,7 +194,7 @@ fn encode(
 }
 
 /// Klatki wyniku w NV12, po kolei: `sink(obraz, numer)`.
-pub fn frames(l: &Loaded, plan: &Plan, crop: (u32, u32, u32, u32), (w, h): (u32, u32), sink: &mut dyn FnMut(&[u8], u64) -> Result<()>) -> Result<()> {
+pub fn frames(l: &Loaded, plan: &Plan, crop: (u32, u32, u32, u32), (w, h): (u32, u32), sink: Sink) -> Result<()> {
     let mut dec = unsafe { Decoder::new(l)? };
     let mut pacer = Pacer::new(plan.fps, l.fps() as f64 * plan.speed);
     // Ostatnia klatka; wychodzi dopiero, gdy znamy czas następnej.

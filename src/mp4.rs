@@ -1,6 +1,6 @@
-//! Minimalny muxer MP4: H.264 + dowolna liczba ścieżek AAC-LC 48 kHz stereo.
+//! Minimalny muxer MP4: H.264, HEVC albo AV1 + dowolna liczba ścieżek AAC-LC 48 kHz stereo.
 //! Nagłówek (moov) ląduje na początku pliku, więc klip od razu się odtwarza po wysłaniu.
-use crate::{h264::ParamSets, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
+use crate::{codec::{self, Codec, ParamSets}, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 use std::io::{self, Write};
 
 const VIDEO_SCALE: u32 = 90_000;
@@ -103,7 +103,7 @@ pub fn write(out: &mut impl Write, clip: &Clip, audio_names: &[&str], created_un
     bx(&mut head, b"ftyp", |o| {
         o.extend_from_slice(b"isom");
         u32b(o, 512);
-        o.extend_from_slice(b"isomiso2avc1mp41");
+        o.extend_from_slice(if clip.params.codec == Codec::Av1 { b"isomiso2av01mp41" } else { b"isomiso2avc1mp41" });
     });
     let big = payload > 0xF000_0000;
     let mdat_header = if big { 16 } else { 8 };
@@ -345,7 +345,7 @@ fn stbl(o: &mut Vec<u8>, t: &Track, tm: &Timing, base: u64, big: bool) {
     full(o, b"stsd", 0, 0, |o| {
         u32b(o, 1);
         match t.kind {
-            Kind::Video { params, w, h } => avc1(o, params, w, h),
+            Kind::Video { params, w, h } => picture(o, params, w, h),
             Kind::Audio { .. } => mp4a(o, t),
         }
     });
@@ -398,8 +398,38 @@ fn stbl(o: &mut Vec<u8>, t: &Track, tm: &Timing, base: u64, big: bool) {
     });
 }
 
-fn avc1(o: &mut Vec<u8>, p: &ParamSets, w: u32, h: u32) {
-    bx(o, b"avc1", |o| {
+fn hvcc(o: &mut Vec<u8>, p: &ParamSets) {
+    o.push(1);
+    o.extend_from_slice(&codec::hevc_profile(&p.sps).unwrap_or_default());
+    // Bez wymagań co do podziału, 4:2:0, 8 bitów, jedna warstwa czasowa, długości po 4 bajty.
+    o.extend_from_slice(&[0xF0, 0, 0xFC, 0xFC | 1, 0xF8, 0xF8, 0, 0, 0x0F, 3]);
+    for (t, n) in [(32, &p.vps), (33, &p.sps), (34, &p.pps)] {
+        o.push(0x80 | t);
+        u16b(o, 1);
+        u16b(o, n.len() as u16);
+        o.extend_from_slice(n);
+    }
+}
+
+fn avcc(o: &mut Vec<u8>, p: &ParamSets) {
+    o.extend_from_slice(&[1, p.sps[1], p.sps[2], p.sps[3], 0xFF, 0xE1]);
+    u16b(o, p.sps.len() as u16);
+    o.extend_from_slice(&p.sps);
+    o.push(1);
+    u16b(o, p.pps.len() as u16);
+    o.extend_from_slice(&p.pps);
+    if matches!(p.sps[1], 100 | 110 | 122 | 144) {
+        o.extend_from_slice(&[0xFC | 1, 0xF8, 0xF8, 0]); // 4:2:0, 8 bitów
+    }
+}
+
+fn picture(o: &mut Vec<u8>, p: &ParamSets, w: u32, h: u32) {
+    let name = match p.codec {
+        Codec::H264 => b"avc1",
+        Codec::Hevc => b"hvc1",
+        Codec::Av1 => b"av01",
+    };
+    bx(o, name, |o| {
         zeros(o, 6);
         u16b(o, 1);
         zeros(o, 16);
@@ -412,17 +442,14 @@ fn avc1(o: &mut Vec<u8>, p: &ParamSets, w: u32, h: u32) {
         zeros(o, 32);
         u16b(o, 24);
         u16b(o, 0xFFFF);
-        bx(o, b"avcC", |o| {
-            o.extend_from_slice(&[1, p.sps[1], p.sps[2], p.sps[3], 0xFF, 0xE1]);
-            u16b(o, p.sps.len() as u16);
-            o.extend_from_slice(&p.sps);
-            o.push(1);
-            u16b(o, p.pps.len() as u16);
-            o.extend_from_slice(&p.pps);
-            if matches!(p.sps[1], 100 | 110 | 122 | 144) {
-                o.extend_from_slice(&[0xFC | 1, 0xF8, 0xF8, 0]); // 4:2:0, 8 bitów
-            }
-        });
+        match p.codec {
+            Codec::H264 => bx(o, b"avcC", |o| avcc(o, p)),
+            Codec::Hevc => bx(o, b"hvcC", |o| hvcc(o, p)),
+            Codec::Av1 => bx(o, b"av1C", |o| {
+                o.extend_from_slice(&codec::av1_config(&p.sps).unwrap_or([0x81, 0, 0x0C, 0]));
+                o.extend_from_slice(&p.sps);
+            }),
+        }
         bx(o, b"colr", |o| {
             o.extend_from_slice(b"nclx");
             u16b(o, 1);

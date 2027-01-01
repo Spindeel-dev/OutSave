@@ -44,6 +44,8 @@ pub struct Telemetry {
     pub seconds: AtomicU32,
     /// Łącze dla serwerów FiveM, stałe z `fivem`.
     pub fivem: AtomicU32,
+    /// Łącze z CS2, stałe z `cs2`.
+    pub cs2: AtomicU32,
 }
 
 impl Telemetry {

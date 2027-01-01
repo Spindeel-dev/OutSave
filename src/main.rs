@@ -14,6 +14,10 @@ fn main() {
     } else if args.iter().any(|a| a == "--zamknij") {
         shell::quit_all();
         Ok(())
+    } else if args.iter().any(|a| a == "--sprzataj") {
+        // Instalator usuwa ReClip: zabieramy też plik z folderu CS2.
+        shell::cs2_setup(false);
+        Ok(())
     } else if args.iter().any(|a| a == "--tlo") || (args.is_empty() && store_app::quiet_login()) {
         app::run(false).map(drop)
     } else {

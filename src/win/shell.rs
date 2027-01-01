@@ -94,6 +94,31 @@ pub fn fivem_resource() -> Option<PathBuf> {
     std::env::current_exe().ok().map(|e| e.with_file_name("ReClip-FiveM.zip")).filter(|p| p.exists())
 }
 
+fn steam() -> Option<PathBuf> {
+    let mut b = [0u16; 1024];
+    let mut n = size_of_val(&b) as u32;
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, w!("Software\\Valve\\Steam"), w!("SteamPath"), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)) }.ok().ok()?;
+    let s = String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]);
+    (!s.is_empty()).then(|| PathBuf::from(s))
+}
+/// Zakłada albo usuwa plik w folderze CS2. Oddaje (hasło, stan dla okna).
+pub fn cs2_setup(on: bool) -> (String, u32) {
+    use crate::cs2;
+    let Some(dir) = steam() else { return (String::new(), if on { cs2::MISSING } else { cs2::OFF }) };
+    if !on {
+        cs2::uninstall(&dir);
+        return (String::new(), cs2::OFF);
+    }
+    match cs2::install(&dir) {
+        Ok(Some(k)) => (k, cs2::READY),
+        Ok(None) => (String::new(), cs2::MISSING),
+        Err(e) => {
+            log(&format!("CS2: {e:#}"));
+            (String::new(), cs2::MISSING)
+        }
+    }
+}
+
 /// Sprawdza webhook i oddaje (nazwa, numer serwera).
 pub fn webhook(address: &str) -> Result<(String, String), String> {
     let a = super::http::request("GET", &format!("{}{address}", send::API), None, 1 << 20).map_err(offline)?;
@@ -220,6 +245,27 @@ pub fn pick_folder() -> Option<String> {
 }
 
 /// Okno "Zapisz jako" dla eksportu.
+/// Muzyka do montażu.
+pub fn pick_music() -> Option<PathBuf> {
+    unsafe {
+        thread_init();
+        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
+        let (name, spec) = (wide(t("Music")), w!("*.mp3;*.m4a;*.wav;*.flac;*.aac;*.wma;*.ogg;*.opus;*.mp4"));
+        d.SetFileTypes(&[Common::COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: spec }]).ok()?;
+        d.Show(None).ok()?;
+        let p = d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.0 as _));
+        s.map(PathBuf::from)
+    }
+}
+pub fn movie(m: &crate::montage::Movie, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<(), String> {
+    super::movie::run(m, to, progress).map_err(|e| {
+        log(&format!("montage: {e:#}"));
+        format!("{e:#}")
+    })
+}
+
 pub fn pick_save(start: &Path) -> Option<PathBuf> {
     unsafe {
         let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL).ok()?;
@@ -290,6 +336,9 @@ pub fn discord_pid() -> Option<u32> {
     }
 }
 
+pub fn codecs() -> Vec<(crate::codec::Codec, bool)> {
+    super::encoder::codecs()
+}
 pub fn encoders() -> Vec<String> {
     super::encoder::names()
 }

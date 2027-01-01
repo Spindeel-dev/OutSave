@@ -1,6 +1,6 @@
 //! Nagranie ekranu od startu do zatrzymania: pakiety idą prosto do pliku, a spis treści
 //! (moov) dopisujemy na końcu, więc długość ogranicza tylko dysk.
-use crate::{h264::ParamSets, mp4, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
+use crate::{codec::ParamSets, mp4, ring::{Clip, Packet}, spool::Data, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 use anyhow::{Context, Result};
 use std::{fs::File, io::{BufWriter, Seek, SeekFrom, Write}, path::{Path, PathBuf}, sync::{mpsc::{Receiver, RecvTimeoutError}, Arc}, time::{Duration, Instant}};
 
@@ -188,7 +188,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let f = TICKS_PER_SEC / 60;
         let base = 77 * TICKS_PER_SEC;
-        tx.send(Msg::Params(ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68] }, 64, 64)).unwrap();
+        tx.send(Msg::Params(ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68], ..Default::default() }, 64, 64)).unwrap();
         let mut audio = 0i64;
         for i in 0..1200i64 {
             // Pauza od 5 do 10 s, dźwięk spóźnia się o 200 ms.

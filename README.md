@@ -26,7 +26,12 @@ To uninstall, open **Windows Settings > Apps > ReClip**. Your clips stay.
 
 A game can have its own clip length, resolution, frame rate and bitrate: **Settings > Games**, the sliders next to its name.
 
-## Discord, FiveM and Stream Deck
+**Settings > Recording > Codec**: HEVC and AV1 look sharper than H.264 at the same file size, if your graphics card can record them (AV1: GeForce RTX 40, Radeon RX 7000,
+Intel Arc or newer). To show them, Windows may need a free or paid video extension from the Microsoft Store. Clips sent to Discord and edited clips are H.264.
+
+**Library > Montage** joins several clips into one movie: pick the best part of each, a transition and your own music.
+
+## Discord, games and Stream Deck
 
 All of them are in **Settings > Integrations**.
 
@@ -37,6 +42,7 @@ All of them are in **Settings > Integrations**.
   Clips too big for the server are made smaller first.
 - **FiveM** lets the server you play on save clips, for example after a kill or a robbery. Off until you turn it on.
   Server owners: the resource is `ReClip-FiveM.zip` next to `reclip.exe`, or [packaging/fivem/reclip](packaging/fivem/reclip/README.md).
+- **Counter-Strike 2** saves your best rounds by itself, using Valve's Game State Integration. Nothing is changed in the game apart from one small settings file.
 - **Stream Deck** installs `ReClip.streamDeckPlugin` with eight buttons: save clip, record screen, pause recording, pause buffer,
   mute microphone, mute game sound, screenshot and open ReClip.
 
@@ -70,7 +76,7 @@ Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store p
 | File | Purpose |
 |---|---|
 | `src/ring.rs`, `src/spool.rs` | replay buffer, disk part |
-| `src/mp4.rs`, `src/h264.rs`, `src/edit.rs` | writing, reading and trimming MP4 |
+| `src/mp4.rs`, `src/codec.rs`, `src/edit.rs` | writing, reading and trimming MP4 |
 | `src/record.rs` | screen recordings written straight to a file |
 | `src/store.rs` | trash, storage limit |
 | `src/export.rs`, `src/stretch.rs`, `src/win/transcode.rs` | export: cuts, format, speed, volume |
@@ -84,6 +90,8 @@ Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store p
 | `src/win/app.rs`, `overlay.rs`, `shell.rs` and `src/toast.rs` | tray, shortcut, Windows integration |
 | `src/discord.rs`, `src/win/discord.rs` | status on the Discord profile |
 | `src/send.rs`, `src/win/http.rs` | clips to Discord channels, internet connection |
+| `src/cs2.rs` | automatic clips from Counter-Strike 2 |
+| `src/montage.rs`, `src/win/movie.rs`, `src/ui/movie.rs` | montage |
 | `src/fivem.rs`, `packaging/fivem/` | link with FiveM servers and the server resource |
 | `src/deck.rs`, `src/bin/streamdeck.rs`, `packaging/streamdeck/` | Stream Deck plugin |
 | `src/update.rs`, `src/win/update.rs` | automatic updates |

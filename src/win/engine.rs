@@ -148,7 +148,7 @@ fn video(cfg: &Config, target: Target, ring: &Mutex<Ring>, stop: &Event, stats: 
     let mut cap = Capture::new(target, cfg.max_wysokosc, cfg.fps, cfg.kursor)?;
     let (w, h) = cap.out;
     let bitrate = cfg.bitrate(w, h);
-    let mut enc = Encoder::new(&cap.device, cap.luid, (w, h), cfg.fps, bitrate, &cfg.koder)?;
+    let mut enc = Encoder::new(&cap.device, cap.luid, (w, h), cfg.fps, bitrate, cfg.kodek, &cfg.koder)?;
     let info = format!(
         "graphics card: {}; encoder: {} ({}); {w}x{h} {} FPS, {:.0} Mbps",
         cap.adapter, enc.name, if enc.hardware { "hardware" } else { "SOFTWARE, uses the CPU" }, cfg.fps,

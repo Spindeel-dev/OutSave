@@ -102,11 +102,15 @@ end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
+  Code: Integer;
   Value, Settings, Data: String;
 begin
   if Step = usUninstall then
   begin
     CloseReClip;
+    { Takes ReClip's small file out of the CS2 folder, if it is there. }
+    if FileExists(ExpandConstant('{app}\reclip.exe')) then
+      Exec(ExpandConstant('{app}\reclip.exe'), '--sprzataj', '', SW_HIDE, ewWaitUntilTerminated, Code);
     { "Start with Windows" is turned on in ReClip itself. Another copy's entry is left alone. }
     if RegQueryStringValue(HKCU, RunKey, 'Reclip', Value) and
        (Pos(Lowercase(ExpandConstant('{app}\reclip.exe')), Lowercase(Value)) > 0) then

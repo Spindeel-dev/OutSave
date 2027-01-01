@@ -119,6 +119,8 @@ pub struct Library {
     narrow: Narrow,
     list: bool,
     selected: BTreeSet<PathBuf>,
+    /// Otworzyć montaż z zaznaczonych klipów.
+    montage: bool,
     deleting: Vec<PathBuf>,
     renaming: Option<(PathBuf, String)>,
     message: Option<(String, bool, Instant)>,
@@ -211,6 +213,7 @@ impl Library {
             narrow: Narrow::default(),
             list: false,
             selected: BTreeSet::new(),
+            montage: false,
             deleting: vec![],
             renaming: None,
             message: None,
@@ -316,6 +319,14 @@ impl Library {
         Some(About { title: c.title(), game: c.game.clone(), bytes: c.bytes, seconds: c.seconds, height: c.height })
     }
 
+    /// Wszystkie klipy i nagrania, od najnowszego.
+    pub fn all(&self) -> Vec<(PathBuf, About)> {
+        let g = self.clips.lock().unwrap();
+        let mut v: Vec<&Clip> = g.iter().flat_map(|s| &s.0).collect();
+        v.sort_by_key(|c| std::cmp::Reverse(c.modified));
+        v.into_iter().map(|c| (c.path.clone(), About { title: c.title(), game: c.game.clone(), bytes: c.bytes, seconds: c.seconds, height: c.height })).collect()
+    }
+
     pub fn thumb(&mut self, p: &Path) -> Option<TextureHandle> {
         if let Some(t) = self.thumbs.get(p) {
             return t.clone();
@@ -349,6 +360,14 @@ impl Library {
         self.header(ui, shown.len());
         ui.add_space(8.0);
         self.info_line(ui);
+        if std::mem::take(&mut self.montage) {
+            // Od najstarszego, czyli w kolejności, w jakiej się wydarzyły.
+            let mut v: Vec<&Clip> = shown.iter().filter(|c| self.selected.contains(&c.path)).collect();
+            v.sort_by_key(|c| c.modified);
+            let v = v.into_iter().map(|c| c.path.clone()).collect();
+            self.selected.clear();
+            return Some(Open::Montage(v));
+        }
         if shown.is_empty() {
             let filtered = !self.search.trim().is_empty() || self.narrow != Narrow::default();
             match &self.filter {
@@ -402,6 +421,12 @@ impl Library {
                     record_button(ui);
                 } else {
                     self.filters(ui);
+                }
+                if self.selected.is_empty() {
+                    ui.add_space(8.0);
+                    if secondary(ui, icon::FILM_REEL, t("Montage"), true).on_hover_text(t("Joins several clips into one movie")).clicked() {
+                        self.montage = true;
+                    }
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
@@ -464,6 +489,9 @@ impl Library {
             if !self.selected.is_empty() {
                 let picked: Vec<PathBuf> = self.selected.iter().cloned().collect();
                 ui.label(title(14.5, tf("Selected: {0}", &[i18n::clips(picked.len())])));
+                if secondary(ui, icon::FILM_REEL, t("Montage"), true).clicked() {
+                    self.montage = true;
+                }
                 if secondary(ui, icon::COPY, t("Copy"), true).clicked() {
                     self.act_copy(&picked);
                 }

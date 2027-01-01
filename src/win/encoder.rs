@@ -1,7 +1,7 @@
-//! Koder H.264 przez Media Foundation: NVENC, AMD AMF albo Intel Quick Sync, zależnie od karty.
+//! Koder obrazu (H.264, HEVC, AV1) przez Media Foundation: NVENC, AMD AMF albo Intel Quick Sync, zależnie od karty.
 //! Gdy żaden nie działa, koder programowy Windows.
 use super::{log, Event};
-use crate::{h264, TICKS_PER_SEC};
+use crate::{codec::{self, Codec}, TICKS_PER_SEC};
 use anyhow::{anyhow, bail, Context, Result};
 use std::{collections::VecDeque, mem::ManuallyDrop, sync::{Arc, Mutex}};
 use windows::{
@@ -16,7 +16,7 @@ use windows::{
 
 pub struct Encoded {
     pub pts: i64,
-    pub unit: h264::AccessUnit,
+    pub unit: codec::AccessUnit,
 }
 
 enum Note {
@@ -82,7 +82,7 @@ impl Inbox {
 pub struct Encoder {
     pub name: String,
     pub hardware: bool,
-    pub params: h264::ParamSets,
+    pub params: codec::ParamSets,
     pub wake: Arc<Event>,
     mft: IMFTransform,
     _manager: Option<IMFDXGIDeviceManager>,
@@ -118,17 +118,54 @@ pub fn names() -> Vec<String> {
         if MFStartup(MF_VERSION, MFSTARTUP_LITE).is_err() {
             return vec![];
         }
-        let mut v: Vec<String> = find(true, None).unwrap_or_default().iter().map(|a| friendly_name(a)).collect();
+        let mut v: Vec<String> = find(true, None, Codec::H264).unwrap_or_default().iter().map(|a| friendly_name(a)).collect();
         v.dedup();
         v
     }
 }
 
-unsafe fn find(hardware: bool, luid: Option<LUID>) -> Result<Vec<IMFActivate>> {
+pub fn subtype(c: Codec) -> GUID {
+    match c {
+        Codec::H264 => MFVideoFormat_H264,
+        Codec::Hevc => MFVideoFormat_HEVC,
+        Codec::Av1 => MFVideoFormat_AV1,
+    }
+}
+
+/// Formaty, które koduje karta graficzna, i czy Windows umie je odtworzyć.
+pub fn codecs() -> Vec<(Codec, bool)> {
+    unsafe {
+        if MFStartup(MF_VERSION, MFSTARTUP_LITE).is_err() {
+            return vec![];
+        }
+        Codec::ALL.into_iter().filter(|&c| find(true, None, c).is_ok_and(|v| !v.is_empty())).map(|c| (c, c == Codec::H264 || decoder(c).is_ok())).collect()
+    }
+}
+
+/// Dekoder z Windows. HEVC i AV1 są w osobnych rozszerzeniach ze Sklepu.
+pub unsafe fn decoder(c: Codec) -> Result<IMFTransform> {
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    if c == Codec::H264 {
+        return CoCreateInstance(&CMSH264DecoderMFT, None, CLSCTX_INPROC_SERVER).context("no H.264 decoder");
+    }
+    let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype(c) };
+    let (mut list, mut n) = (std::ptr::null_mut(), 0);
+    MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_LOCALMFT | MFT_ENUM_FLAG_SORTANDFILTER, Some(&input), None, &mut list, &mut n)?;
+    let mut found = None;
+    if !list.is_null() {
+        for a in std::slice::from_raw_parts_mut(list, n as usize).iter_mut().filter_map(|a| a.take()) {
+            found = found.or_else(|| a.ActivateObject::<IMFTransform>().ok());
+        }
+        CoTaskMemFree(Some(list as _));
+    }
+    found.with_context(|| crate::i18n::tf("Windows can't play {0} yet. Get its video extension in Settings > Recording.", &[c.name().into()]))
+}
+
+unsafe fn find(hardware: bool, luid: Option<LUID>, codec: Codec) -> Result<Vec<IMFActivate>> {
     let cat = MFT_CATEGORY_VIDEO_ENCODER;
     let flags = if hardware { MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER } else { MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER };
     let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_NV12 };
-    let output = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_H264 };
+    let output = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype(codec) };
     let mut attrs = None;
     if let Some(l) = luid {
         // Tylko koder z tej karty, na której jest obraz (ważne w laptopach z dwiema kartami).
@@ -147,28 +184,39 @@ unsafe fn find(hardware: bool, luid: Option<LUID>) -> Result<Vec<IMFActivate>> {
 }
 
 impl Encoder {
-    pub fn new(dev: &ID3D11Device, luid: LUID, size: (u32, u32), fps: u32, bitrate: u32, choice: &str) -> Result<Encoder> {
-        Self::pick(Some((dev, luid)), size, fps, bitrate, if choice == "cpu" { &[false] } else { &[true, false] }, choice)
+    pub fn new(dev: &ID3D11Device, luid: LUID, size: (u32, u32), fps: u32, bitrate: u32, codec: Codec, choice: &str) -> Result<Encoder> {
+        if codec != Codec::H264 && choice != "cpu" {
+            // Nowsze formaty tylko na karcie; na procesorze zabrałyby grze za dużo.
+            match Self::pick(Some((dev, luid)), size, fps, bitrate, codec, &[true], choice) {
+                Ok(e) => return Ok(e),
+                Err(e) => log(&format!("{e:#}; using H.264")),
+            }
+        }
+        Self::pick(Some((dev, luid)), size, fps, bitrate, Codec::H264, if choice == "cpu" { &[false] } else { &[true, false] }, choice)
     }
 
     /// Koder przyjmujący klatki z pamięci, dla eksportu z edytora.
     pub fn for_export(size: (u32, u32), fps: u32, bitrate: u32, hardware: bool) -> Result<Encoder> {
-        Self::pick(None, size, fps, bitrate, &[hardware], "")
+        Self::pick(None, size, fps, bitrate, Codec::H264, &[hardware], "")
     }
 
-    fn pick(card: Option<(&ID3D11Device, LUID)>, size: (u32, u32), fps: u32, bitrate: u32, kinds: &[bool], choice: &str) -> Result<Encoder> {
+    fn pick(card: Option<(&ID3D11Device, LUID)>, size: (u32, u32), fps: u32, bitrate: u32, codec: Codec, kinds: &[bool], choice: &str) -> Result<Encoder> {
         unsafe {
             let mut errors = Vec::new();
             for &hw in kinds {
-                let mut list = find(hw, card.map(|c| c.1).filter(|_| hw)).unwrap_or_else(|e| {
+                let mut list = find(hw, card.map(|c| c.1).filter(|_| hw), codec).unwrap_or_else(|e| {
                     errors.push(format!("encoder list: {e:#}"));
                     vec![]
                 });
                 // Wybrany w ustawieniach idzie pierwszy, pozostałe zostają jako zapas.
-                list.sort_by_key(|a| friendly_name(a) != choice);
+                // Nazwy koderów jednej firmy różnią się formatem, np. "NVIDIA HEVC Encoder MFT".
+                list.sort_by_key(|a| {
+                    let n = friendly_name(a);
+                    (n != choice, n.get(..3) != choice.get(..3))
+                });
                 for act in list {
                     let name = friendly_name(&act);
-                    match Self::open(&act, card.map(|c| c.0), size, fps, bitrate, hw, name.clone()) {
+                    match Self::open(&act, card.map(|c| c.0), size, fps, bitrate, codec, hw, name.clone()) {
                         Ok(e) => {
                             errors.iter().for_each(|e| log(e));
                             return Ok(e);
@@ -180,7 +228,7 @@ impl Encoder {
                     }
                 }
             }
-            bail!("no H.264 encoder works. {}", errors.join("; "))
+            bail!("no {} encoder works. {}", codec.name(), errors.join("; "))
         }
     }
 
@@ -190,6 +238,7 @@ impl Encoder {
         (w, h): (u32, u32),
         fps: u32,
         bitrate: u32,
+        kind: Codec,
         hardware: bool,
         name: String,
     ) -> Result<Encoder> {
@@ -232,9 +281,13 @@ impl Encoder {
             t.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)?;
             Ok(t)
         };
-        let out = ty(MFVideoFormat_H264)?;
+        let out = ty(subtype(kind))?;
         out.SetUINT32(&MF_MT_AVG_BITRATE, bitrate)?;
-        out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)?;
+        out.SetUINT32(&MF_MT_MPEG2_PROFILE, match kind {
+            Codec::H264 => eAVEncH264VProfile_High.0,
+            Codec::Hevc => eAVEncH265VProfile_Main_420_8.0,
+            Codec::Av1 => eAVEncAV1VProfile_Main_420_8.0,
+        } as u32)?;
 
         let codec = mft.cast::<ICodecAPI>().ok();
         let set = |what: &str, key: GUID, v: VARIANT| {
@@ -253,7 +306,7 @@ impl Encoder {
         set("B-frames", CODECAPI_AVEncMPVDefaultBPictureCount, VARIANT::from(0u32));
         set("low latency", CODECAPI_AVLowLatencyMode, VARIANT::from(true));
 
-        mft.SetOutputType(o[0], &out, 0).context("H.264 format")?;
+        mft.SetOutputType(o[0], &out, 0).with_context(|| format!("{} format", kind.name()))?;
         mft.SetInputType(i[0], &ty(MFVideoFormat_NV12)?, 0).context("NV12 format")?;
 
         let info = mft.GetOutputStreamInfo(o[0])?;
@@ -278,7 +331,7 @@ impl Encoder {
         let mut e = Encoder {
             name,
             hardware: is_async,
-            params: Default::default(),
+            params: codec::ParamSets::new(kind),
             wake,
             mft,
             _manager: manager,
@@ -301,7 +354,9 @@ impl Encoder {
         let Ok(n) = t.GetBlobSize(&MF_MT_MPEG_SEQUENCE_HEADER) else { return };
         let mut b = vec![0u8; n as usize];
         if t.GetBlob(&MF_MT_MPEG_SEQUENCE_HEADER, &mut b, None).is_ok() {
-            h264::to_avcc(&b, &mut self.params);
+            // Dla AV1 bywa tu gotowy opis z MP4: cztery bajty i dopiero nagłówek.
+            let b = if self.params.codec == Codec::Av1 && b.first() == Some(&0x81) { b.get(4..).unwrap_or(&[]) } else { &b[..] };
+            codec::to_sample(b, &mut self.params);
         }
     }
 
@@ -427,7 +482,7 @@ impl Encoder {
         let buf = sample.ConvertToContiguousBuffer()?;
         let (mut p, mut n) = (std::ptr::null_mut(), 0);
         buf.Lock(&mut p, None, Some(&mut n))?;
-        let unit = h264::to_avcc(std::slice::from_raw_parts(p, n as usize), &mut self.params);
+        let unit = codec::to_sample(std::slice::from_raw_parts(p, n as usize), &mut self.params);
         buf.Unlock()?;
         if !self.params.complete() {
             self.read_header();

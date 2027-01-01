@@ -1,7 +1,7 @@
 //! Odtwarzacz w edytorze. Obraz: nasz odczyt MP4 + dekoder H.264 z Windows w osobnym wątku,
 //! dzięki czemu przewijanie trafia dokładnie w klatkę. Dźwięk: `sound`.
 use super::sound::Output;
-use crate::{edit::{self, Loaded}, h264, yuv::Nv12, TICKS_PER_SEC};
+use crate::{codec, edit::{self, Loaded}, yuv::Nv12, TICKS_PER_SEC};
 use anyhow::{Context, Result};
 use eframe::egui::ColorImage;
 use std::{
@@ -12,10 +12,7 @@ use std::{
     sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
-use windows::Win32::{
-        Media::MediaFoundation::*,
-        System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER},
-};
+use windows::Win32::Media::MediaFoundation::*;
 
 /// Podgląd większy niż Full HD kosztowałby więcej, niż widać w oknie.
 const MAX: (usize, usize) = (1920, 1080);
@@ -34,14 +31,15 @@ pub struct Decoder {
 impl Decoder {
     pub unsafe fn new(l: &Loaded) -> Result<Decoder> {
         let (w, h) = (l.clip.width, l.clip.height);
-        let mft: IMFTransform = CoCreateInstance(&CMSH264DecoderMFT, None, CLSCTX_INPROC_SERVER).context("no H.264 decoder")?;
+        let codec = l.clip.params.codec;
+        let mft = super::encoder::decoder(codec)?;
         if let Ok(a) = mft.GetAttributes() {
             // Klatka ma wyjść od razu, a nie po zebraniu kilku następnych.
             let _ = a.SetUINT32(&CODECAPI_AVLowLatencyMode, 1);
         }
         let t = MFCreateMediaType()?;
         t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
-        t.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
+        t.SetGUID(&MF_MT_SUBTYPE, &super::encoder::subtype(codec))?;
         t.SetUINT64(&MF_MT_FRAME_SIZE, (w as u64) << 32 | h as u64)?;
         mft.SetInputType(0, &t, 0).context("decoder: input")?;
         let mut d = Decoder { mft, size: (w as usize, h as usize), stride: w as usize, own: None, scratch: vec![], waiting: BinaryHeap::new() };
@@ -77,7 +75,7 @@ impl Decoder {
         let p = &l.clip.video[i];
         let mut raw = Vec::with_capacity(p.data.len());
         p.data.write_to(&mut raw, &mut self.scratch)?;
-        let bytes = h264::to_annexb(&raw, p.key.then_some(&l.clip.params));
+        let bytes = codec::to_stream(&raw, l.clip.params.codec, p.key.then_some(&l.clip.params));
         let b = MFCreateMemoryBuffer(bytes.len() as u32)?;
         let mut q = std::ptr::null_mut();
         b.Lock(&mut q, None, None)?;

@@ -1,14 +1,16 @@
 //! Części niezależne od systemu (testowane także poza Windows) + moduł `win`.
 pub mod chime;
+pub mod codec;
 pub mod config;
+pub mod cs2;
 pub mod deck;
 pub mod discord;
 pub mod edit;
 pub mod export;
 pub mod fivem;
 pub mod games;
-pub mod h264;
 pub mod i18n;
+pub mod montage;
 pub mod mp4;
 pub mod record;
 pub mod ring;

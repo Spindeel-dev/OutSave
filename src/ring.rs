@@ -1,6 +1,6 @@
 //! Bufor ostatnich sekund. Trzyma już skompresowane pakiety, więc minuta nagrania zajmuje
 //! tyle co gotowy plik. Starszą część długiego bufora przenosi na dysk `spool`.
-use crate::{h264::ParamSets, record::Msg, spool::{Data, RAM_SECONDS}, TICKS_PER_SEC};
+use crate::{codec::ParamSets, record::Msg, spool::{Data, RAM_SECONDS}, TICKS_PER_SEC};
 use std::{collections::VecDeque, sync::{mpsc::Sender, Arc}};
 
 #[derive(Clone)]
@@ -251,7 +251,7 @@ mod tests {
     }
     fn ring(sec: u32) -> Ring {
         let mut r = Ring::new(sec, 1);
-        r.params = ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68] };
+        r.params = ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68], ..Default::default() };
         (r.width, r.height) = (64, 64);
         r
     }

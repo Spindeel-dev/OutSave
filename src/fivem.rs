@@ -1,5 +1,6 @@
 //! Łącze dla serwerów FiveM: zasób na serwerze prosi o zapis klipu. Słucha tylko na tym komputerze (127.0.0.1)
 //! i tylko próśb ze stron zasobów FiveM, więc zwykła strona internetowa nic tu nie zdziała.
+//! Tym samym łączem dane o rundzie wysyła CS2 (`cs2`).
 use crate::config::safe_name;
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
@@ -30,6 +31,8 @@ pub enum Ask {
     /// Czy ReClip działa i nagrywa.
     Ping,
     Clip { reason: String, delay: u32 },
+    /// Stan gry prosto z CS2.
+    Cs2(Vec<u8>),
 }
 
 /// `Err` to krótki powód odmowy dla autora serwera.
@@ -64,7 +67,7 @@ fn read(s: &mut TcpStream) -> Result<Call> {
         let n = s.read(&mut part)?;
         ensure!(n > 0, "closed");
         b.extend_from_slice(&part[..n]);
-        ensure!(b.len() <= 16 << 10, "too long");
+        ensure!(b.len() <= 72 << 10, "too long");
         Ok(())
     };
     let head = loop {
@@ -91,7 +94,7 @@ fn read(s: &mut TcpStream) -> Result<Call> {
     if name != "127.0.0.1" && name != "localhost" {
         bail!("wrong host");
     }
-    ensure!(len <= 4096, "too long");
+    ensure!(len <= 64 << 10, "too long");
     while b.len() < head + 4 + len {
         more(&mut b)?;
     }
@@ -100,7 +103,10 @@ fn read(s: &mut TcpStream) -> Result<Call> {
 
 fn serve(mut s: TcpStream, f: &dyn Fn(Ask) -> Answer) -> Result<()> {
     let c = read(&mut s)?;
-    let (status, body) = if !resource(&c.origin) {
+    let (status, body) = if c.path == "/cs2" && c.method == "POST" && c.origin.is_empty() {
+        // Gra nie podaje pochodzenia, a przeglądarka zawsze. Resztę sprawdza hasło w treści.
+        (if f(Ask::Cs2(c.body)).is_ok() { "200 OK" } else { "403 Forbidden" }, String::new())
+    } else if !resource(&c.origin) {
         ("403 Forbidden", String::new())
     } else if c.method == "OPTIONS" {
         ("204 No Content", String::new())
@@ -237,8 +243,11 @@ mod tests {
         for (o, h) in [("https://evil.com", here), ("", here), ("null", here), ("https://cfx-nui-a.evil.com", here), (own, "evil.com:47650"), (own, "")] {
             assert!(!post(o, h, "{}").contains("200 OK"), "{o} {h}");
         }
+        let game = |origin: &str| talk(p, &format!("POST /cs2 HTTP/1.1\r\nHost: {here}\r\n{origin}Content-Length: 2\r\n\r\n{{}}"));
+        assert!(game("").starts_with("HTTP/1.1 200") && got.lock().unwrap().pop() == Some(Ask::Cs2(b"{}".to_vec())));
+        assert!(!game("Origin: https://evil.com\r\n").contains("200 OK") && !game("Origin: null\r\n").contains("200 OK"));
         assert!(post(own, here, "nie json").starts_with("HTTP/1.1 400"));
-        assert!(post(own, here, &"x".repeat(5000)).is_empty());
+        assert!(post(own, here, &"x".repeat(70_000)).is_empty());
         assert!(got.lock().unwrap().is_empty());
         let r = talk(p, &format!("GET /ping HTTP/1.1\r\nHost: {here}\r\nOrigin: {own}\r\n\r\n"));
         assert!(r.contains(r#""ok":false"#) && r.contains("not recording"), "{r}");

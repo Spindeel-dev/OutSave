@@ -84,6 +84,7 @@ mod fake {
         }
         t.discord.store(crate::discord::CONNECTED, Relaxed);
         t.fivem.store(crate::fivem::READY, Relaxed);
+        t.cs2.store(crate::cs2::READY, Relaxed);
         t.peak_game.store(9000 + ((c * 9.0).sin() * 5000.0) as u32, Relaxed);
         t.peak_mic.store(4500 + ((c * 7.0).sin() * 2000.0) as u32, Relaxed);
         t.set_gpu("NVIDIA GeForce RTX 4060");
@@ -200,6 +201,16 @@ mod fake {
     }
     pub fn encoders() -> Vec<String> {
         vec!["NVIDIA H.264 Encoder MFT".into()]
+    }
+    pub fn codecs() -> Vec<(crate::codec::Codec, bool)> {
+        use crate::codec::Codec::*;
+        vec![(H264, true), (Hevc, false), (Av1, true)]
+    }
+    pub fn pick_music() -> Option<PathBuf> {
+        Some("C:/Music/Synthwave.mp3".into())
+    }
+    pub fn movie(m: &crate::montage::Movie, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<(), String> {
+        export(m.items[0].l.clone(), &Plan::whole(&m.items[0].l), to, progress)
     }
     pub fn clear_cache() -> u64 {
         12_400_000

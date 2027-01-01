@@ -44,6 +44,12 @@ If you turn on **Settings > Integrations > FiveM**, the FiveM server you are pla
 ReClip accepts this only from your own PC (127.0.0.1, port 47650) and only while it records FiveM. The clip is saved on your PC and not sent to the server.
 The answer says only whether the clip will be saved, why not, and your ReClip version.
 
+## Counter-Strike 2 (off by default)
+
+If you turn on **Settings > Integrations > Counter-Strike 2**, ReClip puts a small settings file (`gamestate_integration_reclip.cfg`) in the CS2 folder.
+CS2 then tells ReClip, only on your own PC, the map, the round, your Steam ID, your health and your kills in the round. ReClip uses this to save clips, keeps none of it
+apart from the number of kills and the map in the clip's name, and sends it nowhere. Turning it off or uninstalling ReClip removes the file.
+
 ## Stream Deck
 
 The plugin talks only to the Stream Deck app and ReClip on your PC.

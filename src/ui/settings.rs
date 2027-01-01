@@ -3,7 +3,7 @@ use super::{size_text, status::meter, style::*, sys, widgets::*, State, Window};
 use crate::{
     discord, update,
     config::{self, Channel, Clean, Config, Corner, ForGame, Key, LENGTHS},
-    fivem, send,
+    codec::Codec, cs2, fivem, send,
     games::GAMES,
     i18n::{t, tf, LANGS},
 };
@@ -28,6 +28,8 @@ pub struct Lists {
     speakers: Vec<(String, String)>,
     mics: Vec<(String, String)>,
     encoders: Vec<String>,
+    /// Formaty z karty graficznej i czy Windows je odtworzy.
+    codecs: Vec<(Codec, bool)>,
     monitors: Vec<String>,
     apps: Vec<(String, String)>,
     screen: (u32, u32),
@@ -59,6 +61,7 @@ impl Lists {
                 speakers: sys::devices(true),
                 mics: sys::devices(false),
                 encoders: sys::encoders(),
+                codecs: sys::codecs(),
                 monitors: sys::monitors(),
                 apps: sys::running_apps(),
                 screen: sys::screen(),
@@ -245,6 +248,7 @@ impl Window {
         let active = !self.saved.discord_app().is_empty();
         let c = &mut self.cfg;
         let Lists { deck, hook, .. } = &mut self.lists;
+        let cs2_state = (self.saved.cs2, sys::telemetry().map_or(cs2::OFF, |t| t.cs2.load(std::sync::atomic::Ordering::Relaxed)));
         let server = (self.saved.fivem, sys::telemetry().map_or(fivem::OFF, |t| t.fivem.load(std::sync::atomic::Ordering::Relaxed)));
         columns(ui, 0.505, &mut |ui, left| {
             if left {
@@ -330,6 +334,32 @@ impl Window {
                     });
                 });
                 c.fivem = on;
+                ui.add_space(18.0);
+                let mut on = c.cs2;
+                section(ui, icon::CROSSHAIR, "Counter-Strike 2", Some(&mut on), |ui| {
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(muted(t("Saves your best rounds by itself. ReClip uses game data that Valve offers for this and doesn't touch the game."))).wrap());
+                    ui.add_space(6.0);
+                    ui.add_enabled_ui(c.cs2, |ui| {
+                        row(ui, t("Save a round with"), t("All your kills in a round go into one clip, if they fit in the clip length."), |ui| {
+                            let o = [1, 2, 3, 4, 5].map(|n| (n, match n { 1 => t("any kill").to_string(), 5 => t("an ace").into(), _ => tf("{0} kills or more", &[n.to_string()]) }));
+                            select(ui, 214.0, &mut c.cs2_od, &o);
+                        });
+                    });
+                    if c.cs2 {
+                        let (text, color) = match cs2_state {
+                            (false, _) => (t("Save changes to turn it on."), MUTED),
+                            (_, cs2::HEARD) => (t("Connected to CS2."), accent_text()),
+                            (_, cs2::READY) => (t("Ready. If CS2 is running, restart it once."), MUTED),
+                            (_, cs2::MISSING) => (t("CS2 wasn't found in your Steam library."), WARN),
+                            _ => (t("Works while ReClip is running."), MUTED),
+                        };
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(text).size(14.0).color(color));
+                    }
+                    ui.add_space(8.0);
+                });
+                c.cs2 = on;
             }
         });
     }
@@ -394,6 +424,22 @@ impl Window {
                             c.bitrate_mbps = 0;
                         }
                     });
+                    row(ui, t("Codec"), t("HEVC and AV1 look sharper at the same file size. H.264 plays everywhere."), |ui| {
+                        let mut o = vec![(Codec::H264, t("H.264 (plays everywhere)").to_string())];
+                        o.extend(lists.codecs.iter().filter(|x| x.0 != Codec::H264).map(|x| (x.0, if x.0 == Codec::Av1 { t("AV1 (sharpest)") } else { t("HEVC (sharper)") }.to_string())));
+                        if !o.iter().any(|x| x.0 == c.kodek) {
+                            o.push((c.kodek, c.kodek.name().into()));
+                        }
+                        ui.add_enabled_ui(c.koder != "cpu", |ui| select(ui, 242.0, &mut c.kodek, &o)).response.on_disabled_hover_text(t("The processor records only in H.264."));
+                    });
+                    if c.koder != "cpu" && lists.codecs.contains(&(c.kodek, false)) {
+                        row(ui, &tf("{0} extension missing", &[c.kodek.name().into()]), t("Recording works, but ReClip needs this extension to show the clips."), |ui| {
+                            if secondary(ui, icon::ARROW_SQUARE_OUT, t("Get the extension"), true).clicked() {
+                                let id = if c.kodek == Codec::Av1 { "9MVZQVXJBQ9V" } else { "9NMZLZ57R3T7" };
+                                sys::open(std::path::Path::new(&format!("ms-windows-store://pdp/?ProductId={id}")));
+                            }
+                        });
+                    }
                     row(ui, t("Encoder"), t("The graphics card is the lightest for games."), |ui| {
                         let mut o = vec![(String::new(), t("Automatic").to_string())];
                         o.extend(lists.encoders.iter().map(|e| (e.clone(), e.clone())));
