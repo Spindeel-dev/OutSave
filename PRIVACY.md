@@ -28,7 +28,7 @@ The Microsoft Store version is updated by the Store and never does this.
 
 If you turn on **Settings > Integrations > Discord profile**, ReClip tells the Discord app on your PC, while it is recording:
 that ReClip is running, the length of the replay buffer or that the screen is being recorded, when you started, and the game's name
-(you can turn the name off). Discord shows this to people who can see your profile, under
+(you can turn the name off). It also adds a button that opens ReClip's download page, which you can turn off too. Discord shows this to people who can see your profile, under
 [Discord's privacy policy](https://discord.com/privacy). Turn it off and the status disappears. The profile never includes clips.
 
 ## Discord channels (only when you press Send)

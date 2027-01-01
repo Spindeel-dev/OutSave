@@ -17,6 +17,8 @@ Languages: English, Svenska, Deutsch, Espanol, Polski. Change it in **Settings >
 
 The whole monitor with the game is recorded, so alt-tabbing shows your desktop in the clip.
 Deleted clips wait in the Trash for 30 days, then they are removed for good.
+To delete, copy or join many clips at once, press **Select** in the library (or Ctrl+click, Shift+click, Ctrl+A).
+With HDR turned on in Windows, clips are converted to normal colors that look right everywhere.
 Clips stay on your drive. ReClip goes online only to look for updates and to send a clip when you ask it to ([privacy policy](PRIVACY.md)).
 
 ReClip updates itself when you aren't playing. Turn it off or check by hand in **Settings > General > Updates**.
@@ -35,7 +37,7 @@ Intel Arc or newer). To show them, Windows may need a free or paid video extensi
 
 All of them are in **Settings > Integrations**.
 
-- **Discord profile** shows ReClip, the game and the time on your profile while recording. Off until you turn it on.
+- **Discord profile** shows ReClip, the game, the time and a download button on your profile while recording. Off until you turn it on.
   The name and icon come from the ReClip app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
   the icon is `assets/discord-logo.png`). If you publish a changed version of ReClip, create your own app and use its ID.
 - **Discord channels** sends a clip to your server from the **Share** window. Add the channel's webhook address once.
@@ -85,6 +87,7 @@ Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store p
 | `src/i18n.rs`, `src/i18n_table.rs` | languages and texts |
 | `src/config.rs`, `src/games.rs` | settings, game detection |
 | `src/ui/` | app window |
+| `src/hdr.rs`, `src/win/hdr.rs` | HDR picture to normal colors |
 | `src/win/capture.rs`, `encoder.rs`, `audio.rs`, `engine.rs` | recording |
 | `src/win/player.rs`, `sound.rs` | player |
 | `src/win/app.rs`, `overlay.rs`, `shell.rs` and `src/toast.rs` | tray, shortcut, Windows integration |

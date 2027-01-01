@@ -767,7 +767,7 @@ impl App {
             if self.session.0 != key {
                 self.session = (key, store::unix(std::time::SystemTime::now()));
             }
-            Activity { details, state, start: self.session.1 }
+            Activity { details, state, start: self.session.1, link: self.cfg.profil_link }
         });
         if activity.is_none() {
             self.session.0.clear();

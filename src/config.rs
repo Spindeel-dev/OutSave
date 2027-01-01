@@ -174,6 +174,7 @@ pub struct Config {
     /// Status na profilu Discorda; `discord_id` tylko bez wbudowanego numeru aplikacji.
     pub profil_discord: bool,
     pub profil_gra: bool,
+    pub profil_link: bool,
     pub discord_id: String,
 
     /// Serwer FiveM może poprosić o zapis klipu.
@@ -251,6 +252,7 @@ impl Default for Config {
             // Dane o grze trafiają na Discorda dopiero za zgodą użytkownika.
             profil_discord: false,
             profil_gra: true,
+            profil_link: true,
             discord_id: String::new(),
             fivem: false,
             cs2: false,

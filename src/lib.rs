@@ -9,6 +9,7 @@ pub mod edit;
 pub mod export;
 pub mod fivem;
 pub mod games;
+pub mod hdr;
 pub mod i18n;
 pub mod montage;
 pub mod mp4;

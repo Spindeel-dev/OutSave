@@ -417,6 +417,7 @@ impl Window {
     }
     fn go(&mut self, to: Go) {
         self.stop_capture();
+        self.library.unselect();
         self.watch = None;
         self.editor = None;
         self.montage = None;

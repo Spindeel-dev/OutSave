@@ -538,4 +538,12 @@ pub const TABLE: &[(&str, [&str; 4])] = &[
     ("Move up", ["Flytta upp", "Nach oben", "Subir", "W górę"]),
     ("Add at least one clip.", ["Lägg till minst ett klipp.", "Füge mindestens einen Clip hinzu.", "Añade al menos un clip.", "Dodaj co najmniej jeden klip."]),
     ("{0} extension missing", ["{0}-tillägg saknas", "{0}-Erweiterung fehlt", "Falta la extensión {0}", "Brak rozszerzenia {0}"]),
+    ("Download button", ["Nedladdningsknapp", "Download-Schaltfläche", "Botón de descarga", "Przycisk pobierania"]),
+    ("Others can get ReClip from your profile. Discord shows the button to them, but not to you.", ["Andra kan hämta ReClip från din profil. Discord visar knappen för dem, men inte för dig.", "Andere können ReClip über dein Profil herunterladen. Discord zeigt ihnen die Schaltfläche, dir aber nicht.", "Otros pueden descargar ReClip desde tu perfil. Discord les muestra el botón a ellos, pero no a ti.", "Inni mogą pobrać ReClip z Twojego profilu. Discord pokazuje przycisk im, ale nie Tobie."]),
+    ("Select several clips to delete, copy or join", ["Markera flera klipp för att ta bort, kopiera eller sätta ihop", "Mehrere Clips zum Löschen, Kopieren oder Verbinden auswählen", "Selecciona varios clips para eliminar, copiar o unir", "Zaznacz kilka klipów do usunięcia, skopiowania albo połączenia"]),
+    ("Deselect all", ["Avmarkera alla", "Auswahl aufheben", "Deseleccionar todo", "Odznacz wszystko"]),
+    ("Select all", ["Markera alla", "Alle auswählen", "Seleccionar todo", "Zaznacz wszystko"]),
+    ("Cancel selecting (Esc)", ["Avbryt markering (Esc)", "Auswahl beenden (Esc)", "Cancelar selección (Esc)", "Zakończ zaznaczanie (Esc)"]),
+    ("Click the clips you want", ["Klicka på klippen du vill ha", "Klicke die gewünschten Clips an", "Haz clic en los clips que quieras", "Kliknij klipy, które chcesz zaznaczyć"]),
+    ("They go to the Trash. You can restore them for 30 days.", ["De hamnar i papperskorgen. Du kan återställa dem i 30 dagar.", "Sie kommen in den Papierkorb. Du kannst sie 30 Tage lang wiederherstellen.", "Van a la papelera. Puedes restaurarlos durante 30 días.", "Trafią do kosza. Przez 30 dni możesz je przywrócić."]),
 ];

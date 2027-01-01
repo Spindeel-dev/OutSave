@@ -99,6 +99,8 @@ enum Action {
     Star,
     Delete,
     Select,
+    /// Od ostatnio zaznaczonego do tego.
+    Range,
 }
 
 type Scan = (Vec<Clip>, u64);
@@ -119,6 +121,10 @@ pub struct Library {
     narrow: Narrow,
     list: bool,
     selected: BTreeSet<PathBuf>,
+    /// Tryb zaznaczania; kliknięcie zaznacza zamiast otwierać.
+    picking: bool,
+    /// Ostatnio zaznaczony, początek zakresu dla Shift.
+    anchor: Option<PathBuf>,
     /// Otworzyć montaż z zaznaczonych klipów.
     montage: bool,
     deleting: Vec<PathBuf>,
@@ -213,6 +219,8 @@ impl Library {
             narrow: Narrow::default(),
             list: false,
             selected: BTreeSet::new(),
+            picking: false,
+            anchor: None,
             montage: false,
             deleting: vec![],
             renaming: None,
@@ -359,13 +367,15 @@ impl Library {
         self.selected.retain(|p| shown.iter().any(|c| &c.path == p));
         self.header(ui, shown.len());
         ui.add_space(8.0);
+        self.select_keys(ui, &shown);
+        self.select_bar(ui, &shown);
         self.info_line(ui);
         if std::mem::take(&mut self.montage) {
             // Od najstarszego, czyli w kolejności, w jakiej się wydarzyły.
             let mut v: Vec<&Clip> = shown.iter().filter(|c| self.selected.contains(&c.path)).collect();
             v.sort_by_key(|c| c.modified);
             let v = v.into_iter().map(|c| c.path.clone()).collect();
-            self.selected.clear();
+            self.unselect();
             return Some(Open::Montage(v));
         }
         if shown.is_empty() {
@@ -388,7 +398,16 @@ impl Library {
             return None;
         }
         let act = if self.list { self.rows(ui, &shown) } else { self.grid(ui, &shown) };
-        act.and_then(|(c, a)| self.act(&c, a))
+        let (c, a) = act?;
+        if let Action::Range = a {
+            let at = |p: &Path| shown.iter().position(|x| x.path == p);
+            let (to, from) = (at(&c.path)?, self.anchor.as_deref().and_then(at));
+            let from = from.unwrap_or(to);
+            self.selected.extend(shown[from.min(to)..=from.max(to)].iter().map(|x| x.path.clone()));
+            self.anchor.get_or_insert(c.path);
+            return None;
+        }
+        self.act(&c, a)
     }
 
     fn header(&mut self, ui: &mut Ui, n: usize) {
@@ -422,7 +441,12 @@ impl Library {
                 } else {
                     self.filters(ui);
                 }
-                if self.selected.is_empty() {
+                if !self.choosing() {
+                    ui.add_space(8.0);
+                    let pick = if ui.available_width() > 420.0 { secondary(ui, icon::CHECK_SQUARE, t("Select"), n > 0) } else { icon_button(ui, icon::CHECK_SQUARE, t("Select"), n > 0) };
+                    if pick.on_hover_text(t("Select several clips to delete, copy or join")).clicked() {
+                        self.picking = true;
+                    }
                     ui.add_space(8.0);
                     if secondary(ui, icon::FILM_REEL, t("Montage"), true).on_hover_text(t("Joins several clips into one movie")).clicked() {
                         self.montage = true;
@@ -476,32 +500,80 @@ impl Library {
         });
     }
 
+    fn choosing(&self) -> bool {
+        self.picking || !self.selected.is_empty()
+    }
+    pub fn unselect(&mut self) {
+        self.selected.clear();
+        self.picking = false;
+        self.anchor = None;
+    }
+
+    /// Ctrl+A, Delete i Esc.
+    fn select_keys(&mut self, ui: &Ui, shown: &[Clip]) {
+        if ui.memory(|m| m.focused().is_some()) || !self.deleting.is_empty() || self.renaming.is_some() {
+            return;
+        }
+        let (all, del, esc) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::COMMAND, egui::Key::A), i.key_pressed(egui::Key::Delete), i.key_pressed(egui::Key::Escape)));
+        if all {
+            self.picking = true;
+            self.selected = shown.iter().map(|c| c.path.clone()).collect();
+        }
+        if esc {
+            self.unselect();
+        }
+        if del && !self.selected.is_empty() {
+            self.deleting = self.selected.iter().cloned().collect();
+        }
+    }
+
+    fn select_bar(&mut self, ui: &mut Ui, shown: &[Clip]) {
+        if !self.choosing() {
+            return;
+        }
+        let picked: Vec<PathBuf> = self.selected.iter().cloned().collect();
+        let (some, all) = (!picked.is_empty(), picked.len() == shown.len() && !shown.is_empty());
+        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
+        ui.painter().rect(bar, 8.0, panel(), line(1.0, accent()), StrokeKind::Inside);
+        let mut u = ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(12.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
+        let ui = &mut u;
+        ui.spacing_mut().item_spacing.x = 8.0;
+        if secondary(ui, if all { icon::CHECK_SQUARE } else { icon::SQUARE }, if all { t("Deselect all") } else { t("Select all") }, !shown.is_empty()).clicked() {
+            self.selected = if all { BTreeSet::new() } else { shown.iter().map(|c| c.path.clone()).collect() };
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if ghost(ui, icon::X, t("Cancel selecting (Esc)"), 20.0, TEXT).clicked() {
+                self.unselect();
+            }
+            if button_h(ui, 37.0, Kind::Danger, icon::TRASH, t("Delete"), some).clicked() {
+                self.deleting.clone_from(&picked);
+            }
+            if secondary(ui, icon::COPY, t("Copy"), some).clicked() {
+                self.act_copy(&picked);
+            }
+            if secondary(ui, icon::FILM_REEL, t("Montage"), some).clicked() {
+                self.montage = true;
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add_space(6.0);
+                let bytes: u64 = shown.iter().filter(|c| self.selected.contains(&c.path)).map(|c| c.bytes).sum();
+                let s = if some { format!("{}   ·   {}", tf("Selected: {0}", &[i18n::clips(picked.len())]), size_text(bytes)) } else { t("Click the clips you want").into() };
+                ui.add(egui::Label::new(title(14.5, s)).truncate());
+            });
+        });
+        ui.add_space(8.0);
+    }
+
     pub fn info_line(&mut self, ui: &mut Ui) {
         if self.message.as_ref().is_some_and(|(_, ok, at)| at.elapsed() > Duration::from_secs(if *ok { 4 } else { 15 })) {
             self.message = None;
         }
-        if self.selected.is_empty() && self.message.is_none() {
+        if self.message.is_none() {
             return;
         }
         ui.horizontal(|ui| {
             ui.set_min_height(42.0);
             ui.add_space(4.0);
-            if !self.selected.is_empty() {
-                let picked: Vec<PathBuf> = self.selected.iter().cloned().collect();
-                ui.label(title(14.5, tf("Selected: {0}", &[i18n::clips(picked.len())])));
-                if secondary(ui, icon::FILM_REEL, t("Montage"), true).clicked() {
-                    self.montage = true;
-                }
-                if secondary(ui, icon::COPY, t("Copy"), true).clicked() {
-                    self.act_copy(&picked);
-                }
-                if button_h(ui, 37.0, Kind::Danger, icon::TRASH, t("Delete"), true).clicked() {
-                    self.deleting = picked;
-                }
-                if secondary(ui, "", t("Done"), true).clicked() {
-                    self.selected.clear();
-                }
-            }
             if let Some((m, ok, _)) = &self.message {
                 let (i, c) = if *ok { (icon::CHECK, accent_text()) } else { (icon::WARNING, WARN) };
                 ui.label(RichText::new(i).size(18.0).color(c));
@@ -538,7 +610,26 @@ impl Library {
     }
 
     fn click(&self, ui: &Ui, r: &egui::Response) -> Option<Action> {
-        r.clicked().then(|| if !self.selected.is_empty() || ui.input(|i| i.modifiers.command) { Action::Select } else { Action::Open })
+        let m = ui.input(|i| i.modifiers);
+        r.clicked().then(|| if m.shift { Action::Range } else if self.choosing() || m.command { Action::Select } else { Action::Open })
+    }
+
+    /// Pole wyboru na miniaturze; widać je pod kursorem i zawsze w trakcie zaznaczania.
+    fn check(&self, ui: &mut Ui, pic: Rect, c: &Clip, over: bool) -> Option<Action> {
+        let on = self.selected.contains(&c.path);
+        if !on && !over && !self.choosing() {
+            return None;
+        }
+        let b = Rect::from_min_size(pic.min + vec2(8.0, 8.0), vec2(24.0, 24.0));
+        let r = ui.interact(b.expand(5.0), ui.id().with((&c.path, "check")), Sense::click());
+        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, t("Select")));
+        let edge = if on { accent() } else { Color32::WHITE };
+        ui.painter().rect(b, 6.0, if on { accent() } else { Color32::from_black_alpha(150) }, line(1.6, edge), StrokeKind::Inside);
+        if on {
+            ui.painter().text(b.center(), Align2::CENTER_CENTER, icon::CHECK, body(16.0), on_accent());
+        }
+        focus_ring(ui, &r, 6.0);
+        r.clicked().then(|| if ui.input(|i| i.modifiers.shift) { Action::Range } else { Action::Select })
     }
 
     fn card(&mut self, ui: &mut Ui, c: &Clip, rect: Rect) -> Option<Action> {
@@ -558,23 +649,21 @@ impl Library {
             ui.painter().text(pic.center(), Align2::CENTER_CENTER, icon::FILM_STRIP, body(34.0), EDGE);
         }
         if c.screen {
-            tag(ui, pic.min + vec2(8.0, 8.0), Align2::LEFT_TOP, &format!("{}  {}p", icon::MONITOR, c.height));
+            // Obok pola wyboru, gdy jest widoczne.
+            let x = if over || picked || self.choosing() { 40.0 } else { 8.0 };
+            tag(ui, pic.min + vec2(x, 8.0), Align2::LEFT_TOP, &format!("{}  {}p", icon::MONITOR, c.height));
         }
         if c.seconds > 0.0 {
             tag(ui, pic.right_bottom() - vec2(8.0, 8.0), Align2::RIGHT_BOTTOM, &clock(c.seconds.round()));
         }
-        if over && self.selected.is_empty() {
+        if over && !self.choosing() {
             ui.painter().circle(pic.center(), 25.0, Color32::from_black_alpha(120), line(1.5, Color32::WHITE));
             play_mark(ui.painter(), pic.center(), 11.0, Color32::WHITE);
         }
         if over || picked {
             ui.painter().rect_stroke(pic, 9.0, line(2.5, accent()), StrokeKind::Inside);
         }
-        if picked {
-            let b = Rect::from_min_size(pic.min + vec2(9.0, 9.0), vec2(24.0, 24.0));
-            ui.painter().rect_filled(b, 6.0, accent());
-            ui.painter().text(b.center(), Align2::CENTER_CENTER, icon::CHECK, body(16.0), on_accent());
-        }
+        act = self.check(ui, pic, c, over).or(act);
         let starred = self.starred(&c.path);
         if starred || over {
             let b = Rect::from_center_size(pos2(pic.right() - 21.0, pic.top() + 13.0 + 1.0), vec2(26.0, 26.0));
@@ -666,6 +755,7 @@ impl Library {
                 if let Some(t) = self.thumb(&c.path) {
                     egui::Image::new(&t).corner_radius(6.0).fit_to_exact_size(pic.size()).paint_at(ui, pic);
                 }
+                a = self.check(ui, Rect::from_min_size(pic.min - vec2(3.0, 3.0), pic.size()), c, r.contains_pointer()).or(a);
                 let y = rect.center().y;
                 let cell = |x: f32, end: f32, t: String, f, c| {
                     let clip = Rect::from_min_max(pos2(rect.left() + x, rect.top()), pos2(rect.left() + end - 10.0, rect.bottom()));
@@ -710,10 +800,14 @@ impl Library {
             Action::Rename => self.renaming = Some((p, c.title())),
             Action::Star => self.toggle_star(&p),
             Action::Select => {
+                self.picking = true;
+                self.anchor = Some(p.clone());
                 if !self.selected.remove(&p) {
                     self.selected.insert(p);
                 }
             }
+            // Zakres wymaga kolejności na ekranie, więc obsługuje go `show`.
+            Action::Range => {}
         }
         None
     }
@@ -756,12 +850,12 @@ impl Library {
         }
         if !self.deleting.is_empty() {
             let head = if self.deleting.len() == 1 { t("Delete this clip?").into() } else { tf("Delete {0}?", &[i18n::clips(self.deleting.len())]) };
-            let text = t("It goes to the Trash. You can restore it for 30 days.");
+            let text = if self.deleting.len() == 1 { t("It goes to the Trash. You can restore it for 30 days.") } else { t("They go to the Trash. You can restore them for 30 days.") };
             match ask(ctx, "delete", &head, text, t("Move to Trash"), t("Cancel"), Kind::Danger) {
                 Some(true) => {
                     let v = std::mem::take(&mut self.deleting);
                     let bad = v.iter().filter_map(|p| store::trash(folder, p).err()).next();
-                    self.selected.clear();
+                    self.unselect();
                     self.refresh();
                     self.say(match bad {
                         None => Ok(tf("Moved to Trash: {0}", &[i18n::clips(v.len())])),

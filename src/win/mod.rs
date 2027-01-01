@@ -5,6 +5,7 @@ pub mod capture;
 pub mod discord;
 pub mod encoder;
 pub mod engine;
+pub mod hdr;
 pub mod http;
 pub mod movie;
 pub mod overlay;

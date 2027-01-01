@@ -7,6 +7,9 @@ use std::io::{Read, Write};
 /// Numer aplikacji ReClip z discord.com/developers. Nie jest tajny. Pusty = użytkownik wpisuje własny w ustawieniach.
 pub const APP_ID: &str = "1587952968509038705";
 
+/// Najwyżej 31 bajtów. Po angielsku, bo czytają go inni.
+const BUTTON: &str = "Download ReClip";
+
 /// Stan połączenia dla okna ustawień.
 pub const OFF: u32 = 0;
 pub const SEARCHING: u32 = 1;
@@ -26,6 +29,8 @@ pub struct Activity {
     pub state: String,
     /// Początek licznika czasu, sekundy od 1970.
     pub start: u64,
+    /// Przycisk do strony pobierania. Widzą go inni, właściciel profilu nie.
+    pub link: bool,
 }
 
 pub fn valid_id(s: &str) -> bool {
@@ -94,6 +99,9 @@ pub fn show(io: &mut (impl Read + Write), a: Option<&Activity>, n: u64) -> Resul
                 v[k] = s.into();
             }
         }
+        if a.link {
+            v["buttons"] = json!([{"label": BUTTON, "url": crate::update::PAGE}]);
+        }
         v
     });
     send(io, FRAME, &json!({"cmd": "SET_ACTIVITY", "args": {"pid": std::process::id(), "activity": activity}, "nonce": n.to_string()}))?;
@@ -139,7 +147,7 @@ mod tests {
         assert!(!hello(&mut pipe(&[(CLOSE, json!({"code": 4000, "message": "Invalid Client ID"}))]), "1").unwrap());
 
         let mut p = pipe(&[(FRAME, json!({"evt": null}))]);
-        let a = Activity { details: "Ż\"".repeat(100), state: "x".into(), start: 5 };
+        let a = Activity { details: "Ż\"".repeat(100), state: "x".into(), start: 5, link: true };
         show(&mut p, Some(&a), 1).unwrap();
         assert_eq!(u32::from_le_bytes(p.1[4..8].try_into().unwrap()) as usize, p.1.len() - 8, "długość w bajtach");
         let v: Value = serde_json::from_slice(&p.1[8..]).unwrap();
@@ -147,6 +155,7 @@ mod tests {
         assert_eq!(a["details"].as_str().unwrap().chars().count(), 128);
         assert!(a["state"].is_null(), "jeden znak Discord by odrzucił");
         assert_eq!(a["timestamps"]["start"], 5000);
+        assert!(BUTTON.len() <= 31 && a["buttons"][0]["label"] == BUTTON && a["buttons"][0]["url"].as_str().unwrap().starts_with("https://github.com/"));
         assert!(show(&mut pipe(&[(FRAME, json!({"evt": "ERROR", "data": {"code": 4002}}))]), None, 2).is_err());
         assert!(APP_ID.is_empty() || valid_id(APP_ID));
         assert!(valid_id("1234567890123456789") && !valid_id("abc") && !valid_id(""));

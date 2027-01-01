@@ -259,6 +259,7 @@ impl Window {
                     ui.add_space(6.0);
                     ui.add_enabled_ui(c.profil_discord, |ui| {
                         toggle_row(ui, t("Show the game's name"), "", &mut c.profil_gra);
+                        toggle_row(ui, t("Download button"), t("Others can get ReClip from your profile. Discord shows the button to them, but not to you."), &mut c.profil_link);
                         if discord::APP_ID.is_empty() {
                             row(ui, t("Application ID"), t("From your app at discord.com/developers."), |ui| {
                                 let e = egui::TextEdit::singleline(&mut c.discord_id).margin(egui::Margin::symmetric(12, 8)).char_limit(20).desired_width(176.0);

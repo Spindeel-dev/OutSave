@@ -1,6 +1,6 @@
 //! Obraz monitora przez DXGI Desktop Duplication. Klatka nie opuszcza karty graficznej:
 //! GPU video processor skaluje ją, dokleja kursor i zamienia na NV12 dla kodera.
-use super::log;
+use super::{hdr, log};
 use crate::config::output_size;
 use anyhow::{anyhow, bail, Context, Result};
 use std::mem::ManuallyDrop;
@@ -63,6 +63,9 @@ pub struct Capture {
     dup: Option<IDXGIOutputDuplication>,
     proc_: Option<Processor>,
     copy: Option<ID3D11Texture2D>,
+    /// Przeliczanie obrazu HDR; powstaje przy pierwszej takiej klatce.
+    tone: Option<hdr::ToneMap>,
+    light: crate::hdr::Light,
     need_copy: bool,
     slots: Vec<Slot>,
     current: Option<usize>,
@@ -166,6 +169,8 @@ impl Capture {
                 dup: None,
                 proc_: None,
                 copy: None,
+                tone: None,
+                light: Default::default(),
                 need_copy: false,
                 slots: vec![],
                 current: None,
@@ -189,7 +194,24 @@ impl Capture {
 
     unsafe fn duplicate(&mut self) -> windows::core::Result<()> {
         self.dup = None;
-        let d = self.output.DuplicateOutput(&self.device)?;
+        // Zwykłe podłączenie oddaje obraz HDR już spłaszczony, ze złą jasnością. Prosimy o pełny i przeliczamy go sami.
+        let light = hdr::monitor(&self.output);
+        let full = light.and_then(|l| {
+            let o: IDXGIOutput5 = self.output.cast().ok()?;
+            let d = o.DuplicateOutput1(&self.device, 0, &[DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM]);
+            if let Err(e) = &d {
+                log(&format!("HDR capture: {e}; colors may look washed out"));
+            }
+            if l != self.light {
+                log(&format!("HDR monitor: white {:.0} nits, peak {:.0} nits", l.white * 80.0, l.peak * 80.0));
+                self.light = l;
+            }
+            d.ok()
+        });
+        let d = match full {
+            Some(d) => d,
+            None => self.output.DuplicateOutput(&self.device)?,
+        };
         self.dup = Some(d);
         Ok(())
     }
@@ -284,6 +306,13 @@ impl Capture {
         let mut src: ID3D11Texture2D = res.cast()?;
         let mut d = D3D11_TEXTURE2D_DESC::default();
         src.GetDesc(&mut d);
+        if d.Format == DXGI_FORMAT_R16G16B16A16_FLOAT {
+            if self.tone.is_none() {
+                self.tone = Some(hdr::ToneMap::new(&self.device).context("HDR conversion")?);
+            }
+            src = self.tone.as_mut().unwrap().apply(&self.device, &self.ctx, &src, (d.Width, d.Height), &self.light).context("HDR conversion")?;
+            d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        }
         if self.shot.is_some() && info.LastPresentTime != 0 {
             self.shot = None;
             match self.take_shot(&src, d.Width, d.Height, d.Format) {
