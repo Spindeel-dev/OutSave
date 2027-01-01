@@ -1,7 +1,7 @@
 {
-  "Name": "ReClip",
-  "Description": "Speichert Clips, nimmt den Bildschirm auf und schaltet das Mikrofon in ReClip-Clips stumm. Benötigt ReClip auf demselben PC.",
-  "Category": "ReClip",
+  "Name": "OutSave",
+  "Description": "Speichert Clips, nimmt den Bildschirm auf und schaltet das Mikrofon in OutSave-Clips stumm. Benötigt OutSave auf demselben PC.",
+  "Category": "OutSave",
   "com.reclip.recorder.save": {
     "Name": "Clip speichern",
     "Tooltip": "Speichert die letzten Momente aus dem Wiedergabepuffer"
@@ -31,7 +31,7 @@
     "Tooltip": "Speichert ein Bild des Bildschirms"
   },
   "com.reclip.recorder.open": {
-    "Name": "ReClip öffnen",
-    "Tooltip": "Öffnet das ReClip-Fenster oder startet ReClip"
+    "Name": "OutSave öffnen",
+    "Tooltip": "Öffnet das OutSave-Fenster oder startet OutSave"
   }
 }

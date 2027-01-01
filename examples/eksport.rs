@@ -1,11 +1,11 @@
 //! Test eksportu bez okna (tylko Windows): eksport.exe wejście.mp4 folder
 #[cfg(windows)]
 fn main() {
-    use reclip::{edit, export::Plan, win::{sound, transcode}};
+    use outsave::{edit, export::Plan, win::{sound, transcode}};
     use std::sync::{Arc, Mutex};
     let a: Vec<String> = std::env::args().collect();
-    reclip::win::log_init();
-    reclip::win::shell::thread_init();
+    outsave::win::log_init();
+    outsave::win::shell::thread_init();
     let l = Arc::new(edit::load(a[1].as_ref()).unwrap());
     println!("{} s, {} fps, {} b/s, stems {:?} {:?}", l.clip.seconds(), l.fps(), l.bitrate(), l.stems(), l.names);
     let n = Mutex::new((0, 0f32));

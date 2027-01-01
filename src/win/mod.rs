@@ -81,14 +81,24 @@ pub fn local_time() -> SYSTEMTIME {
     unsafe { GetLocalTime() }
 }
 
+/// Kto używał programu pod nazwą ReClip, zostaje przy swoich folderach.
+pub fn named(base: PathBuf) -> PathBuf {
+    let old = base.join("Reclip");
+    if old.is_dir() { old } else { base.join("OutSave") }
+}
+/// Plik naszego programu, także sprzed zmiany nazwy.
+pub fn ours(exe: &str) -> bool {
+    let e = exe.to_lowercase();
+    e.starts_with("outsave") || e.starts_with("reclip")
+}
 fn env_dir(var: &str) -> PathBuf {
-    std::env::var_os(var).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Reclip")
+    named(std::env::var_os(var).map(PathBuf::from).unwrap_or_else(std::env::temp_dir))
 }
 pub fn config_path() -> PathBuf {
     env_dir("APPDATA").join("config.toml")
 }
 pub fn log_path() -> PathBuf {
-    env_dir("LOCALAPPDATA").join("reclip.log")
+    env_dir("LOCALAPPDATA").join("outsave.log")
 }
 
 pub fn cache_dir(name: &str) -> PathBuf {

@@ -5,12 +5,12 @@ fn main() {
     println!("cargo:rerun-if-changed=assets");
     if env::var("CARGO_CFG_WINDOWS").is_ok() {
         let v = env::var("CARGO_PKG_VERSION").unwrap();
-        let icon = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets/reclip.ico");
-        for (bin, about) in [("reclip", "ReClip"), ("reclip-streamdeck", "ReClip for Stream Deck")] {
+        let icon = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets/outsave.ico");
+        for (bin, about) in [("outsave", "OutSave"), ("outsave-streamdeck", "OutSave for Stream Deck")] {
             let dir = Path::new(&env::var("OUT_DIR").unwrap()).to_path_buf();
             let slashes = |p: &Path| p.to_string_lossy().replace('\\', "/");
             let (out, manifest) = (dir.join(format!("{bin}.rc")), dir.join(format!("{bin}.manifest")));
-            for (from, to) in [("assets/reclip.rc", &out), ("assets/reclip.manifest", &manifest)] {
+            for (from, to) in [("assets/outsave.rc", &out), ("assets/outsave.manifest", &manifest)] {
                 let text = fs::read_to_string(from)
                     .unwrap()
                     .replace("{ICON}", &slashes(&icon))

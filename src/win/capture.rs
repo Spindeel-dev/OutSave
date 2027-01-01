@@ -184,7 +184,7 @@ impl Capture {
             // Pierwsza próba od razu, żeby stałe problemy (np. zdalny pulpit) wyszły przy starcie.
             match c.duplicate() {
                 Err(e) if e.code() == DXGI_ERROR_UNSUPPORTED || e.code().0 == 0x80004001u32 as i32 => {
-                    bail!("{}", crate::i18n::tf("Windows won't allow capturing this monitor ({0}). On a laptop with two graphics cards: Windows Settings > System > Display > Graphics, add reclip.exe and choose Power saving", &[e.to_string()]))
+                    bail!("{}", crate::i18n::tf("Windows won't allow capturing this monitor ({0}). On a laptop with two graphics cards: Windows Settings > System > Display > Graphics, add outsave.exe and choose Power saving", &[e.to_string()]))
                 }
                 _ => {}
             }

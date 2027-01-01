@@ -6,7 +6,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-const FILE: &str = "gamestate_integration_reclip.cfg";
+const FILE: &str = "gamestate_integration_outsave.cfg";
+/// Plik sprzed zmiany nazwy; z dwoma plikami gra wysyłałaby wszystko podwójnie.
+const OLD_FILE: &str = "gamestate_integration_reclip.cfg";
 const FOLDER: &str = "steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg";
 
 /// Stan dla okna ustawień.
@@ -19,7 +21,7 @@ pub const HEARD: u32 = 3;
 
 fn file_text(key: &str) -> String {
     format!(
-        "\"ReClip\"\n{{\n    \"uri\" \"http://127.0.0.1:{PORT}/cs2\"\n    \"timeout\" \"2.0\"\n    \"buffer\" \"0.1\"\n    \"throttle\" \"0.3\"\n    \"heartbeat\" \"20.0\"\n    \
+        "\"OutSave\"\n{{\n    \"uri\" \"http://127.0.0.1:{PORT}/cs2\"\n    \"timeout\" \"2.0\"\n    \"buffer\" \"0.1\"\n    \"throttle\" \"0.3\"\n    \"heartbeat\" \"20.0\"\n    \
          \"auth\"\n    {{\n        \"token\" \"{key}\"\n    }}\n    \"data\"\n    {{\n        \"provider\" \"1\"\n        \"map\" \"1\"\n        \"round\" \"1\"\n        \
          \"player_id\" \"1\"\n        \"player_state\" \"1\"\n    }}\n}}\n"
     )
@@ -45,6 +47,12 @@ fn folders(steam: &Path) -> Vec<PathBuf> {
 /// Zakłada plik w grze i oddaje hasło z niego; `None`, gdy nie ma CS2.
 pub fn install(steam: &Path) -> Result<Option<String>> {
     let mut key = None;
+    for d in folders(steam) {
+        let old = d.join(OLD_FILE);
+        if old.exists() {
+            std::fs::remove_file(&old).with_context(|| old.display().to_string())?;
+        }
+    }
     for p in folders(steam).iter().map(|d| d.join(FILE)) {
         let old = std::fs::read_to_string(&p).unwrap_or_default();
         let k = key.get_or_insert_with(|| values(&old, "token").find(|k| k.len() == 32).unwrap_or_else(new_key)).clone();
@@ -57,7 +65,9 @@ pub fn install(steam: &Path) -> Result<Option<String>> {
 }
 pub fn uninstall(steam: &Path) {
     for d in folders(steam) {
-        let _ = std::fs::remove_file(d.join(FILE));
+        for f in [FILE, OLD_FILE] {
+            let _ = std::fs::remove_file(d.join(f));
+        }
     }
 }
 
@@ -253,7 +263,7 @@ mod tests {
 
     #[test]
     fn places_the_file() {
-        let d = std::env::temp_dir().join(format!("reclip-steam-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("outsave-steam-{}", std::process::id()));
         let (steam, lib) = (d.join("Steam"), d.join("Gry"));
         std::fs::create_dir_all(steam.join("steamapps")).unwrap();
         assert!(install(&steam).unwrap().is_none());
@@ -265,6 +275,10 @@ mod tests {
         assert_eq!(install(&steam).unwrap().unwrap(), k, "hasło się nie zmienia");
         let f = lib.join(FOLDER).join(FILE);
         assert!(std::fs::read_to_string(&f).unwrap().contains("http://127.0.0.1:47650/cs2"));
+        let old = f.with_file_name(OLD_FILE);
+        std::fs::write(&old, "x").unwrap();
+        install(&steam).unwrap();
+        assert!(!old.exists() && f.exists(), "stary plik znika");
         uninstall(&steam);
         assert!(!f.exists());
         std::fs::remove_dir_all(d).unwrap();

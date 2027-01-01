@@ -9,10 +9,10 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "ReClip open source project"
+      VALUE "CompanyName", "OutSave open source project"
       VALUE "FileDescription", "{ABOUT}"
-      VALUE "LegalCopyright", "ReClip contributors, GPL-3.0-or-later"
-      VALUE "ProductName", "ReClip"
+      VALUE "LegalCopyright", "OutSave contributors, GPL-3.0-or-later"
+      VALUE "ProductName", "OutSave"
       VALUE "OriginalFilename", "{FILE}.exe"
       VALUE "FileVersion", "{VERSION}"
       VALUE "ProductVersion", "{VERSION}"

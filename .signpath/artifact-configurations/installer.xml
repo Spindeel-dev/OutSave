@@ -5,7 +5,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="ReClip-Setup.exe" product-name="ReClip" product-version="${version}">
+    <pe-file path="OutSave-Setup.exe" product-name="OutSave" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

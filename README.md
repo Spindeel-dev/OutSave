@@ -1,11 +1,14 @@
-# ReClip
+# OutSave
 
 Instant replay recorder for games on Windows 10 (1803+) and 11, written in Rust.
 It keeps the last moments of your game in a buffer and saves them to MP4 when you press a shortcut.
 
+OutSave was called **ReClip** before version 0.11. ReClip updates itself to OutSave and keeps your settings, clips and folders.
+Some hidden names, such as the Stream Deck plugin's ID, still say `reclip` so that older versions and buttons keep working.
+
 ## Getting started
 
-1. Download `ReClip-Setup.exe` from **Releases** and run it, or unpack `ReClip-portable.zip` and run `reclip.exe`.
+1. Download `OutSave-Setup.exe` from **Releases** and run it, or unpack `OutSave-portable.zip` and run `outsave.exe`.
    An older version running in the background is closed and its settings are kept.
 2. Open **Settings > General > Run test**. After 8 seconds you see the graphics card, the encoder and a test clip.
 3. Press **F8** in a game. The clip shows up in **Library**. **F9** starts and **F10** stops a screen recording of any length.
@@ -19,12 +22,12 @@ The whole monitor with the game is recorded, so alt-tabbing shows your desktop i
 Deleted clips wait in the Trash for 30 days, then they are removed for good.
 To delete, copy or join many clips at once, press **Select** in the library (or Ctrl+click, Shift+click, Ctrl+A).
 With HDR turned on in Windows, clips are converted to normal colors that look right everywhere.
-Clips stay on your drive. ReClip goes online only to look for updates and to send a clip when you ask it to ([privacy policy](PRIVACY.md)).
+Clips stay on your drive. OutSave goes online only to look for updates and to send a clip when you ask it to ([privacy policy](PRIVACY.md)).
 
-ReClip updates itself when you aren't playing. Turn it off or check by hand in **Settings > General > Updates**.
+OutSave updates itself when you aren't playing. Turn it off or check by hand in **Settings > General > Updates**.
 The portable version only tells you about a new version.
 
-To uninstall, open **Windows Settings > Apps > ReClip**. Your clips stay.
+To uninstall, open **Windows Settings > Apps > OutSave**. Your clips stay.
 
 A game can have its own clip length, resolution, frame rate and bitrate: **Settings > Games**, the sliders next to its name.
 
@@ -37,16 +40,16 @@ Intel Arc or newer). To show them, Windows may need a free or paid video extensi
 
 All of them are in **Settings > Integrations**.
 
-- **Discord profile** shows ReClip, the game, the time and a download button on your profile while recording. Off until you turn it on.
-  The name and icon come from the ReClip app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
-  the icon is `assets/discord-logo.png`). If you publish a changed version of ReClip, create your own app and use its ID.
+- **Discord profile** shows OutSave, the game, the time and a download button on your profile while recording. Off until you turn it on.
+  The name and icon come from the OutSave app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
+  the icon is `assets/discord-logo.png`). If you publish a changed version of OutSave, create your own app and use its ID.
 - **Discord channels** sends a clip to your server from the **Share** window. Add the channel's webhook address once.
   Clips too big for the server are made smaller first.
 - **FiveM** lets the server you play on save clips, for example after a kill or a robbery. Off until you turn it on.
-  Server owners: the resource is `ReClip-FiveM.zip` next to `reclip.exe`, or [packaging/fivem/reclip](packaging/fivem/reclip/README.md).
+  Server owners: the resource is `OutSave-FiveM.zip` next to `outsave.exe`, or [packaging/fivem/outsave](packaging/fivem/outsave/README.md).
 - **Counter-Strike 2** saves your best rounds by itself, using Valve's Game State Integration. Nothing is changed in the game apart from one small settings file.
-- **Stream Deck** installs `ReClip.streamDeckPlugin` with eight buttons: save clip, record screen, pause recording, pause buffer,
-  mute microphone, mute game sound, screenshot and open ReClip.
+- **Stream Deck** installs `OutSave.streamDeckPlugin` with eight buttons: save clip, record screen, pause recording, pause buffer,
+  mute microphone, mute game sound, screenshot and open OutSave.
 
 ## Editor shortcuts
 
@@ -60,7 +63,7 @@ Audio tracks in a clip: Mix, Game and, if separate, Microphone and Discord. Per-
 - Frames never leave the graphics card: DXGI Desktop Duplication -> GPU video processor (scale, cursor, NV12)
   -> NVENC / AMF / Quick Sync. Only the compressed stream reaches RAM.
 - One minute of 1080p60 is about 120 MB. Up to 2 minutes stay in RAM, longer buffers go to
-  `%LOCALAPPDATA%\Reclip\buffer` and delete themselves.
+  `%LOCALAPPDATA%\OutSave\buffer` and delete themselves.
 - Saving and simple trimming copy packets without re-encoding. Cuts in the middle, a new format or speed are encoded again.
 - The window is a separate process. Close it and its memory is freed.
 - Nothing is injected into the game.
@@ -68,7 +71,7 @@ Audio tracks in a clip: Mix, Game and, if separate, Microphone and Discord. Per-
 ## Build
 
 Install Rust from https://rustup.rs (with the MSVC build tools), then run `cargo build --release`.
-The result is `target\release\reclip.exe`. Tests: `cargo test`.
+The result is `target\release\outsave.exe`. Tests: `cargo test`.
 
 Installer: `packaging\setup\build.ps1` (downloads Inno Setup). Microsoft Store package: `packaging\msix\build.ps1`
 (put the name from Partner Center in `identity.json`).

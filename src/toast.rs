@@ -67,7 +67,7 @@ fn fonts() -> &'static Fonts {
     })
 }
 
-/// Znak ReClip jako sama przezroczystość.
+/// Znak OutSave jako sama przezroczystość.
 fn logo() -> &'static (usize, usize, Vec<f32>) {
     static L: OnceLock<(usize, usize, Vec<f32>)> = OnceLock::new();
     L.get_or_init(|| {
@@ -165,7 +165,7 @@ impl Image {
         }
     }
 
-    /// Znak ReClip o wysokości `h`, wyśrodkowany w (cx, cy).
+    /// Znak OutSave o wysokości `h`, wyśrodkowany w (cx, cy).
     fn logo(&mut self, cx: f32, cy: f32, h: f32, c: Rgb) {
         let (lw, lh, a) = logo();
         let k = *lh as f32 / (h * self.scale); // piksele znaku na piksel ekranu
@@ -288,10 +288,10 @@ mod tests {
         assert_eq!(toast(&Toast { title: "x".into(), sub: String::new(), mark: Mark::Fail }, RED, 2.0 / SIZE).w, 1116);
     }
 
-    /// Podgląd: RECLIP_TOAST=plik.png cargo test preview
+    /// Podgląd: OUTSAVE_TOAST=plik.png cargo test preview
     #[test]
     fn preview() {
-        let Ok(to) = std::env::var("RECLIP_TOAST") else { return };
+        let Ok(to) = std::env::var("OUTSAVE_TOAST") else { return };
         let i = toast(&Toast { title: "Clip saved".into(), sub: "30 s  •  1080p  •  60 FPS".into(), mark: Mark::Done }, [0, 244, 208], 1.0).with_bar(0.7, [0, 244, 208]);
         let mut e = png::Encoder::new(std::fs::File::create(to).unwrap(), i.w as u32, i.h as u32);
         e.set_color(png::ColorType::Rgba);

@@ -1,4 +1,4 @@
-ReClip is free software under the GNU General Public License v3.0 or later (see LICENSE).
+OutSave is free software under the GNU General Public License v3.0 or later (see LICENSE).
 It contains the components below, each under its own license.
 Components without a text of their own further down use the standard text of the named license, also printed here.
 

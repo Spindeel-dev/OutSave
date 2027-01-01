@@ -13,7 +13,7 @@ fn folder() -> PathBuf {
     cache_dir("update")
 }
 fn file(v: Version) -> PathBuf {
-    folder().join(format!("ReClip-Setup-{v}.exe"))
+    folder().join(format!("OutSave-Setup-{v}.exe"))
 }
 /// Wersja, którą już próbowaliśmy zainstalować.
 fn note() -> PathBuf {
@@ -29,7 +29,7 @@ pub fn finished() -> bool {
     let done = tried() == Some(current);
     for f in std::fs::read_dir(folder()).into_iter().flatten().flatten() {
         let name = f.file_name().to_string_lossy().to_string();
-        let old = name.strip_prefix("ReClip-Setup-").and_then(|n| Version::parse(n.trim_end_matches(".exe"))).is_some_and(|v| v <= current);
+        let old = name.strip_prefix("OutSave-Setup-").or_else(|| name.strip_prefix("ReClip-Setup-")).and_then(|n| Version::parse(n.trim_end_matches(".exe"))).is_some_and(|v| v <= current);
         if old || done && name == "tried.txt" {
             let _ = std::fs::remove_file(f.path());
         }
@@ -48,7 +48,7 @@ fn get(url: &str) -> Result<Vec<u8>> {
 pub fn check() -> Result<Option<Release>> {
     let state = |s: u32| own_telemetry().update.store(s, Relaxed);
     state(update::CHECKING);
-    let r = update::parse(&get(update::FEED)?)?;
+    let r = update::parse(&get(update::FEED).or_else(|_| get(update::OLD_FEED))?)?;
     if r.version <= Version::current() {
         return Ok(None);
     }
@@ -71,7 +71,7 @@ pub fn check() -> Result<Option<Release>> {
     Ok(Some(r))
 }
 
-/// Instalator zamyka ReClip, podmienia pliki i uruchamia go znowu, z oknem albo w tle.
+/// Instalator zamyka OutSave, podmienia pliki i uruchamia go znowu, z oknem albo w tle.
 pub fn install(r: &Release, window: bool) -> Result<()> {
     let p = file(r.version);
     ensure!(genuine(&std::fs::read(&p)?, r), "the downloaded file has changed");

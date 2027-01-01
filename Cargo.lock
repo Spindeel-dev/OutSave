@@ -1701,6 +1701,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "outsave"
+version = "0.11.0"
+dependencies = [
+ "ab_glyph",
+ "anyhow",
+ "eframe",
+ "egui-phosphor",
+ "embed-resource",
+ "nnnoiseless",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml 0.8.23",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "owned_ttf_parser"
 version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1913,25 +1932,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "538895ccf2006b473aafbe8d72770e21038961ab67aae34f3c577485fc703a7d"
 dependencies = [
  "rustfft",
-]
-
-[[package]]
-name = "reclip"
-version = "0.10.0"
-dependencies = [
- "ab_glyph",
- "anyhow",
- "eframe",
- "egui-phosphor",
- "embed-resource",
- "nnnoiseless",
- "png 0.17.16",
- "serde",
- "serde_json",
- "sha2",
- "toml 0.8.23",
- "windows",
- "windows-core",
 ]
 
 [[package]]

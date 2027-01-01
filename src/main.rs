@@ -2,7 +2,7 @@
 
 #[cfg(windows)]
 fn main() {
-    use reclip::win::{app, log, log_init, shell, store_app};
+    use outsave::win::{app, log, log_init, shell, store_app};
     use windows::Win32::UI::WindowsAndMessaging::MB_ICONERROR;
     log_init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -15,7 +15,7 @@ fn main() {
         shell::quit_all();
         Ok(())
     } else if args.iter().any(|a| a == "--sprzataj") {
-        // Instalator usuwa ReClip: zabieramy też plik z folderu CS2.
+        // Instalator usuwa OutSave: zabieramy też plik z folderu CS2.
         shell::cs2_setup(false);
         Ok(())
     } else if args.iter().any(|a| a == "--tlo") || (args.is_empty() && store_app::quiet_login()) {
@@ -27,7 +27,7 @@ fn main() {
     if let Err(e) = r {
         log(&format!("ERROR: {e:#}"));
         if !quiet {
-            app::message(&format!("{}\n{e:#}", reclip::i18n::t("ReClip can't start:")), MB_ICONERROR);
+            app::message(&format!("{}\n{e:#}", outsave::i18n::t("OutSave can't start:")), MB_ICONERROR);
         }
         std::process::exit(1);
     }
@@ -35,13 +35,13 @@ fn main() {
 
 #[cfg(windows)]
 fn window() -> anyhow::Result<()> {
-    if !reclip::win::shell::claim_window() {
+    if !outsave::win::shell::claim_window() {
         return Ok(());
     }
-    reclip::ui::run().map_err(|e| anyhow::anyhow!("app window: {e}"))
+    outsave::ui::run().map_err(|e| anyhow::anyhow!("app window: {e}"))
 }
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("ReClip only runs on Windows 10/11.");
+    eprintln!("OutSave only runs on Windows 10/11.");
 }

@@ -56,7 +56,7 @@ pub fn clips(folder: &Path) -> Vec<(String, PathBuf)> {
     v
 }
 
-/// Przenosi do kosza ReClip. Ten sam dysk, więc trwa chwilę nawet dla dużego pliku.
+/// Przenosi do kosza OutSave. Ten sam dysk, więc trwa chwilę nawet dla dużego pliku.
 pub fn trash(folder: &Path, p: &Path) -> Result<()> {
     let rel = p.parent().filter(|d| *d != folder).map(name).unwrap_or_default();
     let dir = folder.join(TRASH).join(if rel.is_empty() { "~" } else { &rel });
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn trash_and_cleaning() {
-        let dir = std::env::temp_dir().join(format!("reclip-store-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("outsave-store-{}", std::process::id()));
         let now = SystemTime::now();
         let mk = |rel: &str, days: u64, n: usize| {
             let p = dir.join(rel);

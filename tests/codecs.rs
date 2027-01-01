@@ -1,9 +1,9 @@
-//! HEVC i AV1 z prawdziwych koderów: zapis, odczyt i cięcie. Strumienie robi ffmpeg, folder podaje $RECLIP_OUT.
-use reclip::{codec::{self, Codec, ParamSets}, edit, mp4, ring::{Clip, Packet}, TICKS_PER_SEC};
+//! HEVC i AV1 z prawdziwych koderów: zapis, odczyt i cięcie. Strumienie robi ffmpeg, folder podaje $OUTSAVE_OUT.
+use outsave::{codec::{self, Codec, ParamSets}, edit, mp4, ring::{Clip, Packet}, TICKS_PER_SEC};
 
 #[test]
 fn real_streams() {
-    let Ok(dir) = std::env::var("RECLIP_OUT") else { return };
+    let Ok(dir) = std::env::var("OUTSAVE_OUT") else { return };
     for (c, name) in [(Codec::Hevc, "hevc"), (Codec::Av1, "av1")] {
         // Kolejne jednostki: 4 bajty długości i dane.
         let raw = std::fs::read(format!("{dir}/{name}.units")).unwrap();

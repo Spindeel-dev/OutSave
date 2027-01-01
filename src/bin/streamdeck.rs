@@ -1,4 +1,4 @@
-//! reclip-streamdeck.exe: uruchamia ją program Stream Deck. Steruje działającą nagrywarką.
+//! outsave-streamdeck.exe: uruchamia ją program Stream Deck. Steruje działającą nagrywarką.
 #![windows_subsystem = "windows"]
 
 #[cfg(windows)]
@@ -12,7 +12,7 @@ fn main() {
 
 #[cfg(windows)]
 mod plugin {
-    use reclip::{deck::*, ui::State, win::{cache_dir, shell}};
+    use outsave::{deck::*, ui::State, win::{cache_dir, shell}};
     use std::{collections::HashMap, path::PathBuf, sync::{atomic::Ordering::Relaxed, mpsc::{self, RecvTimeoutError}}, time::{Duration, Instant}};
 
     /// Zapis długiego klipu trwa; po tym czasie już nie czekamy na wynik.
@@ -28,7 +28,7 @@ mod plugin {
     fn now() -> Now {
         let state = shell::state().0;
         let t = shell::telemetry().filter(|_| state != State::Off);
-        let v = |f: fn(&reclip::telemetry::Telemetry) -> u32| t.map_or(0, f);
+        let v = |f: fn(&outsave::telemetry::Telemetry) -> u32| t.map_or(0, f);
         Now {
             state,
             rec: v(|t| t.rec.load(Relaxed)),
@@ -43,7 +43,7 @@ mod plugin {
     /// Nagrywarka zapisuje przy starcie, gdzie jest jej plik.
     fn program() -> Option<PathBuf> {
         let p = PathBuf::from(std::fs::read_to_string(cache_dir("program.txt")).ok()?.trim());
-        (p.file_name()?.eq_ignore_ascii_case("reclip.exe") && p.is_absolute() && p.exists()).then_some(p)
+        (p.file_name()?.eq_ignore_ascii_case("outsave.exe") && p.is_absolute() && p.exists()).then_some(p)
     }
 
     pub fn run(port: u16, uuid: &str, event: &str) -> anyhow::Result<()> {
@@ -85,7 +85,7 @@ mod plugin {
                                 }
                                 shell::command(c);
                             }
-                            Do::Open if n.state != State::Off => shell::command(reclip::ui::sys::Command::Show),
+                            Do::Open if n.state != State::Off => shell::command(outsave::ui::sys::Command::Show),
                             Do::Open => match program() {
                                 Some(p) => shell::open(&p),
                                 None => out.send(&simple("showAlert", &context))?,

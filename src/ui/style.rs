@@ -1,4 +1,4 @@
-//! Kolory, czcionki i ogólny wygląd według projektu ReClip.
+//! Kolory, czcionki i ogólny wygląd według projektu OutSave.
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle};
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Arc};
 

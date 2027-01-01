@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn twenty_minutes_on_disk_equal_ram_copy() {
-        let dir = std::env::temp_dir().join(format!("reclip-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("outsave-test-{}", std::process::id()));
         let (disk, ram) = (Mutex::new(ring(1200)), Mutex::new(ring(1200)));
         let mut s = Spooler::new(dir.clone());
         for i in 0..60 * 1500 {

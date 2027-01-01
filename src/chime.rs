@@ -61,7 +61,7 @@ mod tests {
         assert!(s[0][0] == 0 && s.last().unwrap()[0].abs() < 50, "bez trzasku na końcach");
         let w = clip_saved();
         assert_eq!((&w[..4], &w[36..40], w.len()), (&b"RIFF"[..], &b"data"[..], 44 + s.len() * 4));
-        if let Ok(p) = std::env::var("RECLIP_CHIME") {
+        if let Ok(p) = std::env::var("OUTSAVE_CHIME") {
             std::fs::write(p, w).unwrap();
         }
     }

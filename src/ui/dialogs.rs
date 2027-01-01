@@ -391,7 +391,7 @@ pub struct Share {
 
 impl Share {
     pub fn new(path: PathBuf, discord: bool) -> Share {
-        Share { path, discord: discord || std::env::var_os("RECLIP_LINK").is_some(), channel: 0, text: String::new(), sending: None, sent: None, settings: false, limit: 0, loaded: None, work: None, note: None }
+        Share { path, discord: discord || std::env::var_os("OUTSAVE_LINK").is_some(), channel: 0, text: String::new(), sending: None, sent: None, settings: false, limit: 0, loaded: None, work: None, note: None }
     }
 
     pub fn show(&mut self, ctx: &egui::Context, about: Option<About>, tex: Option<TextureHandle>, channels: &mut [Channel]) -> bool {

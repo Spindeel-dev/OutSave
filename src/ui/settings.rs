@@ -143,7 +143,7 @@ impl Window {
                 section(ui, icon::POWER, t("Startup"), None, |ui| {
                     toggle_row(ui, t("Start with Windows"), "", auto);
                     ui.add_enabled_ui(*auto, |ui| toggle_row(ui, t("Start in the background"), t("Without opening this window."), &mut c.start_w_tle));
-                    toggle_row(ui, t("Minimize to tray"), t("When on, closing the window keeps recording. When off, it quits ReClip."), &mut c.do_zasobnika);
+                    toggle_row(ui, t("Minimize to tray"), t("When on, closing the window keeps recording. When off, it quits OutSave."), &mut c.do_zasobnika);
                 });
                 ui.add_space(18.0);
                 section(ui, icon::GLOBE, t("Interface"), None, |ui| {
@@ -188,13 +188,13 @@ impl Window {
                     update::CHECKING => t("Checking...").to_string(),
                     update::DOWNLOADING => tf("Downloading {0}...", &[new.clone()]),
                     update::READY if rec => tf("Version {0} is ready. Stop the recording first.", &[new.clone()]),
-                    update::READY => tf("Version {0} is ready. ReClip restarts in a few seconds.", &[new.clone()]),
+                    update::READY => tf("Version {0} is ready. OutSave restarts in a few seconds.", &[new.clone()]),
                     update::AVAILABLE => tf("Version {0} is available. This copy has no installer, so download it yourself.", &[new.clone()]),
                     update::NEWEST => t("You have the newest version.").to_string(),
                     update::FAILED => t("Couldn't check. Are you online?").to_string(),
                     _ => String::new(),
                 };
-                row(ui, &format!("ReClip {}", env!("CARGO_PKG_VERSION")), if matches!(state, update::READY | update::AVAILABLE) { &about } else { "" }, |ui| match state {
+                row(ui, &format!("OutSave {}", env!("CARGO_PKG_VERSION")), if matches!(state, update::READY | update::AVAILABLE) { &about } else { "" }, |ui| match state {
                     update::READY => {
                         if secondary(ui, icon::DOWNLOAD_SIMPLE, t("Update now"), !rec).clicked() {
                             sys::command(sys::Command::Update);
@@ -235,7 +235,7 @@ impl Window {
                     self.cfg = default;
                 }
             });
-            row(ui, t("Quit ReClip"), t("Stops recording and closes ReClip completely."), |ui| {
+            row(ui, t("Quit OutSave"), t("Stops recording and closes OutSave completely."), |ui| {
                 if secondary(ui, "", t("Quit"), self.state.0 != State::Off).clicked() {
                     sys::command(sys::Command::Quit);
                 }
@@ -255,11 +255,11 @@ impl Window {
                 let mut on = c.profil_discord;
                 section(ui, icon::DISCORD_LOGO, t("Discord profile"), Some(&mut on), |ui| {
                     ui.add_space(4.0);
-                    ui.add(egui::Label::new(muted(t("While ReClip is recording, your profile shows ReClip and how long you've been playing. ReClip passes this to the Discord app on this PC, and Discord shows it to others."))).wrap());
+                    ui.add(egui::Label::new(muted(t("While OutSave is recording, your profile shows OutSave and how long you've been playing. OutSave passes this to the Discord app on this PC, and Discord shows it to others."))).wrap());
                     ui.add_space(6.0);
                     ui.add_enabled_ui(c.profil_discord, |ui| {
                         toggle_row(ui, t("Show the game's name"), "", &mut c.profil_gra);
-                        toggle_row(ui, t("Download button"), t("Others can get ReClip from your profile. Discord shows the button to them, but not to you."), &mut c.profil_link);
+                        toggle_row(ui, t("Download button"), t("Others can get OutSave from your profile. Discord shows the button to them, but not to you."), &mut c.profil_link);
                         if discord::APP_ID.is_empty() {
                             row(ui, t("Application ID"), t("From your app at discord.com/developers."), |ui| {
                                 let e = egui::TextEdit::singleline(&mut c.discord_id).margin(egui::Margin::symmetric(12, 8)).char_limit(20).desired_width(176.0);
@@ -267,7 +267,7 @@ impl Window {
                                     c.discord_id.retain(|x| x.is_ascii_digit());
                                 }
                             });
-                            row(ui, t("Create the app"), t("Free, done once. Name it ReClip."), |ui| {
+                            row(ui, t("Create the app"), t("Free, done once. Name it OutSave."), |ui| {
                                 if secondary(ui, icon::ARROW_SQUARE_OUT, t("Open website"), true).clicked() {
                                     sys::open(std::path::Path::new("https://discord.com/developers/applications"));
                                 }
@@ -294,14 +294,14 @@ impl Window {
             } else {
                 section(ui, icon::SQUARES_FOUR, "Stream Deck", None, |ui| {
                     ui.add_space(4.0);
-                    ui.add(egui::Label::new(muted(t("Buttons for saving clips, screen recording, pausing, muting and screenshots. They show what ReClip is doing."))).wrap());
+                    ui.add(egui::Label::new(muted(t("Buttons for saving clips, screen recording, pausing, muting and screenshots. They show what OutSave is doing."))).wrap());
                     ui.add_space(6.0);
                     let hint = match deck {
                         (false, _) => t("Install Elgato's Stream Deck app first."),
-                        (_, None) => t("ReClip.streamDeckPlugin should be in the same folder as reclip.exe."),
+                        (_, None) => t("OutSave.streamDeckPlugin should be in the same folder as outsave.exe."),
                         _ => t("Stream Deck opens and asks you to confirm."),
                     };
-                    row(ui, t("ReClip plugin"), hint, |ui| {
+                    row(ui, t("OutSave plugin"), hint, |ui| {
                         if let (true, Some(p)) = (deck.0, &deck.1) {
                             if secondary(ui, icon::DOWNLOAD_SIMPLE, t("Install"), true).clicked() {
                                 sys::open(p);
@@ -318,10 +318,10 @@ impl Window {
                     if c.fivem {
                         let (text, color) = match server {
                             (false, _) => (t("Save changes to turn it on."), MUTED),
-                            (_, fivem::HEARD) => (t("Connected. The server has the ReClip resource."), accent_text()),
-                            (_, fivem::READY) => (t("Ready. Join a server with the ReClip resource."), MUTED),
-                            (_, fivem::BUSY) => (t("Another app is using ReClip's connection (port 47650)."), REC),
-                            _ => (t("Works while ReClip is running."), MUTED),
+                            (_, fivem::HEARD) => (t("Connected. The server has the OutSave resource."), accent_text()),
+                            (_, fivem::READY) => (t("Ready. Join a server with the OutSave resource."), MUTED),
+                            (_, fivem::BUSY) => (t("Another app is using OutSave's connection (port 47650)."), REC),
+                            _ => (t("Works while OutSave is running."), MUTED),
                         };
                         ui.label(RichText::new(text).size(14.0).color(color));
                         ui.add_space(8.0);
@@ -339,7 +339,7 @@ impl Window {
                 let mut on = c.cs2;
                 section(ui, icon::CROSSHAIR, "Counter-Strike 2", Some(&mut on), |ui| {
                     ui.add_space(4.0);
-                    ui.add(egui::Label::new(muted(t("Saves your best rounds by itself. ReClip uses game data that Valve offers for this and doesn't touch the game."))).wrap());
+                    ui.add(egui::Label::new(muted(t("Saves your best rounds by itself. OutSave uses game data that Valve offers for this and doesn't touch the game."))).wrap());
                     ui.add_space(6.0);
                     ui.add_enabled_ui(c.cs2, |ui| {
                         row(ui, t("Save a round with"), t("All your kills in a round go into one clip, if they fit in the clip length."), |ui| {
@@ -353,7 +353,7 @@ impl Window {
                             (_, cs2::HEARD) => (t("Connected to CS2."), accent_text()),
                             (_, cs2::READY) => (t("Ready. If CS2 is running, restart it once."), MUTED),
                             (_, cs2::MISSING) => (t("CS2 wasn't found in your Steam library."), WARN),
-                            _ => (t("Works while ReClip is running."), MUTED),
+                            _ => (t("Works while OutSave is running."), MUTED),
                         };
                         ui.add_space(4.0);
                         ui.label(RichText::new(text).size(14.0).color(color));
@@ -434,7 +434,7 @@ impl Window {
                         ui.add_enabled_ui(c.koder != "cpu", |ui| select(ui, 242.0, &mut c.kodek, &o)).response.on_disabled_hover_text(t("The processor records only in H.264."));
                     });
                     if c.koder != "cpu" && lists.codecs.contains(&(c.kodek, false)) {
-                        row(ui, &tf("{0} extension missing", &[c.kodek.name().into()]), t("Recording works, but ReClip needs this extension to show the clips."), |ui| {
+                        row(ui, &tf("{0} extension missing", &[c.kodek.name().into()]), t("Recording works, but OutSave needs this extension to show the clips."), |ui| {
                             if secondary(ui, icon::ARROW_SQUARE_OUT, t("Get the extension"), true).clicked() {
                                 let id = if c.kodek == Codec::Av1 { "9MVZQVXJBQ9V" } else { "9NMZLZ57R3T7" };
                                 sys::open(std::path::Path::new(&format!("ms-windows-store://pdp/?ProductId={id}")));

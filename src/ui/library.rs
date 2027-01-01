@@ -883,7 +883,7 @@ fn record_button(ui: &mut Ui) {
     let off = sys::state().0 == super::State::Off;
     match status::recording() {
         None => {
-            if primary(ui, icon::RECORD, t("Record screen"), !off).on_disabled_hover_text(t("ReClip is off")).clicked() {
+            if primary(ui, icon::RECORD, t("Record screen"), !off).on_disabled_hover_text(t("OutSave is off")).clicked() {
                 sys::command(sys::Command::RecordStart);
             }
         }

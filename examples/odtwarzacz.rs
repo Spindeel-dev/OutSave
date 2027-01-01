@@ -1,11 +1,11 @@
 //! Test odtwarzacza bez okna (tylko Windows): odtwarzacz.exe plik.mp4 folder_na_klatki
 #[cfg(windows)]
 fn main() {
-    use reclip::win::player::{filmstrip, Player};
+    use outsave::win::player::{filmstrip, Player};
     use std::{io::Write, time::{Duration, Instant}};
     let a: Vec<String> = std::env::args().collect();
-    reclip::win::log_init();
-    reclip::win::shell::thread_init();
+    outsave::win::log_init();
+    outsave::win::shell::thread_init();
     let ppm = |name: String, i: &eframe::egui::ColorImage| {
         let mut f = std::fs::File::create(format!("{}/{name}.ppm", a[2])).unwrap();
         write!(f, "P6 {} {} 255\n", i.size[0], i.size[1]).unwrap();
@@ -14,7 +14,7 @@ fn main() {
     let mut n = 0;
     filmstrip(a[1].as_ref(), 10.0, 8, |i, img| { n += 1; ppm(format!("pasek{i}"), &img); true });
     println!("pasek: {n}/8");
-    let l = std::sync::Arc::new(reclip::edit::load(a[1].as_ref()).expect("load"));
+    let l = std::sync::Arc::new(outsave::edit::load(a[1].as_ref()).expect("load"));
     let mut p = Player::open(l.clone(), l.stems(), || {}).expect("open");
     let run = |p: &mut Player, ms: u64, name: &str| {
         let t = Instant::now();

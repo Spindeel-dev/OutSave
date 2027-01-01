@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap desktop rescap">
   <Identity Name="{NAME}" Publisher="{PUBLISHER}" Version="{VERSION}" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>ReClip</DisplayName>
+    <DisplayName>OutSave</DisplayName>
     <PublisherDisplayName>{PUBLISHER_NAME}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -23,15 +23,15 @@
     <Resource Language="pl-pl" />
   </Resources>
   <Applications>
-    <Application Id="ReClip" Executable="reclip.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="ReClip" Description="Instant replay recorder for games" BackgroundColor="transparent"
+    <Application Id="OutSave" Executable="outsave.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="OutSave" Description="Instant replay recorder for games" BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <!-- Off until the user turns on "Start with Windows" in ReClip. The TaskId is also in src/win/store_app.rs. -->
-        <desktop:Extension Category="windows.startupTask" Executable="reclip.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="ReClipStartup" Enabled="false" DisplayName="ReClip" />
+        <!-- Off until the user turns on "Start with Windows" in OutSave. The TaskId is also in src/win/store_app.rs. -->
+        <desktop:Extension Category="windows.startupTask" Executable="outsave.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="OutSaveStartup" Enabled="false" DisplayName="OutSave" />
         </desktop:Extension>
       </Extensions>
     </Application>

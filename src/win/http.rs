@@ -43,7 +43,7 @@ pub fn request(method: &str, url: &str, up: Option<Upload>, most: u64) -> Result
         Some((h, p)) => (h, p.parse()?),
         None => (host, if secure { 443 } else { 80 }),
     };
-    let (agent, host, path, method) = (wide(&format!("ReClip/{}", env!("CARGO_PKG_VERSION"))), wide(host), wide(&format!("/{path}")), wide(method));
+    let (agent, host, path, method) = (wide(&format!("OutSave/{}", env!("CARGO_PKG_VERSION"))), wide(host), wide(&format!("/{path}")), wide(method));
     unsafe {
         let s = Handle::new(WinHttpOpen(PCWSTR(agent.as_ptr()), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         // Po wysłaniu klipu Discord odpowiada dopiero, gdy go przetworzy.

@@ -96,7 +96,7 @@ pub fn run() -> eframe::Result {
             .with_icon(app_icon()),
         ..Default::default()
     };
-    eframe::run_native("ReClip", opt, Box::new(|cc| Ok(Box::new(Window::new(&cc.egui_ctx, Page::Clips)))))
+    eframe::run_native("OutSave", opt, Box::new(|cc| Ok(Box::new(Window::new(&cc.egui_ctx, Page::Clips)))))
 }
 const MIN: egui::Vec2 = vec2(1040.0, 660.0);
 
@@ -266,7 +266,7 @@ impl Window {
         let maxed = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, hint, k) in [
-            (icon::X, if self.saved.do_zasobnika { t("Close the window, recording continues") } else { t("Quit ReClip") }, 0),
+            (icon::X, if self.saved.do_zasobnika { t("Close the window, recording continues") } else { t("Quit OutSave") }, 0),
             (if maxed { icon::COPY_SIMPLE } else { icon::SQUARE }, if maxed { t("Restore|window") } else { t("Maximize") }, 1),
             (icon::MINUS, t("Minimize"), 2),
         ] {
@@ -441,7 +441,7 @@ impl Window {
         Self::drag_window(ui, head);
         let size = self.logo.size_vec2() * (39.0 / self.logo.size_vec2().y);
         let r = Rect::from_min_size(pos2(full.left() + 13.0, full.top() + 17.0), size);
-        ui.interact(r, ui.id().with("logo"), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Image, true, "ReClip"));
+        ui.interact(r, ui.id().with("logo"), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Image, true, "OutSave"));
         egui::Image::new(&self.logo).fit_to_exact_size(size).paint_at(ui, r);
         ui.add_space(92.0);
 

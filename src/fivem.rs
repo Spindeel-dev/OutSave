@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Ten sam numer jest w `packaging/fivem/reclip/html/index.html`.
+/// Ten sam numer jest w `packaging/fivem/outsave/html/index.html`.
 pub const PORT: u16 = 47650;
 
 /// Stan dla okna ustawień.
@@ -28,7 +28,7 @@ pub const PER_HOUR: usize = 40;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Ask {
-    /// Czy ReClip działa i nagrywa.
+    /// Czy OutSave działa i nagrywa.
     Ping,
     Clip { reason: String, delay: u32 },
     /// Stan gry prosto z CS2.
@@ -236,9 +236,9 @@ mod tests {
         let post = |origin: &str, host: &str, body: &str| {
             talk(p, &format!("POST /clip HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{body}", body.len()))
         };
-        let (own, here) = ("https://cfx-nui-reclip", "127.0.0.1:47650");
+        let (own, here) = ("https://cfx-nui-outsave", "127.0.0.1:47650");
         let r = post(own, here, r#"{"reason":"  Napad:\n na bank ","delay":4.7}"#);
-        assert!(r.starts_with("HTTP/1.1 200") && r.contains(r#""ok":true"#) && r.contains("Access-Control-Allow-Origin: https://cfx-nui-reclip\r\n"), "{r}");
+        assert!(r.starts_with("HTTP/1.1 200") && r.contains(r#""ok":true"#) && r.contains("Access-Control-Allow-Origin: https://cfx-nui-outsave\r\n"), "{r}");
         assert_eq!(got.lock().unwrap().pop(), Some(Ask::Clip { reason: "Napad_ na bank".into(), delay: 4 }));
         for (o, h) in [("https://evil.com", here), ("", here), ("null", here), ("https://cfx-nui-a.evil.com", here), (own, "evil.com:47650"), (own, "")] {
             assert!(!post(o, h, "{}").contains("200 OK"), "{o} {h}");
@@ -283,6 +283,6 @@ mod tests {
     /// Strona zasobu i program muszą używać tego samego portu.
     #[test]
     fn same_port() {
-        assert!(std::fs::read_to_string("packaging/fivem/reclip/html/index.html").unwrap().contains(&format!("127.0.0.1:{PORT}/")));
+        assert!(std::fs::read_to_string("packaging/fivem/outsave/html/index.html").unwrap().contains(&format!("127.0.0.1:{PORT}/")));
     }
 }

@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn pause_and_late_audio() {
-        let dir = std::env::temp_dir().join(format!("reclip-rec-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("outsave-rec-{}", std::process::id()));
         let path = dir.join("a.mp4");
         let (tx, rx) = std::sync::mpsc::channel();
         let f = TICKS_PER_SEC / 60;

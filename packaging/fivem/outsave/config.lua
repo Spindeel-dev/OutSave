@@ -18,10 +18,10 @@ Config.Events = {
     -- ['my_bankrobbery:success'] = 'Bank robbery',
 }
 
--- /reclip tells the player whether ReClip is connected. false turns the command off.
-Config.Command = 'reclip'
+-- /outsave tells the player whether OutSave is connected. false turns the command off.
+Config.Command = 'outsave'
 Config.Text = {
-    ready = 'ReClip is connected and recording.',
-    waiting = 'ReClip is connected, but not recording right now.',
-    missing = 'ReClip not found. Start it and turn on Settings > Integrations > FiveM.',
+    ready = 'OutSave is connected and recording.',
+    waiting = 'OutSave is connected, but not recording right now.',
+    missing = 'OutSave not found. Start it and turn on Settings > Integrations > FiveM.',
 }

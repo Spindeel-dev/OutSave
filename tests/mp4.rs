@@ -1,9 +1,9 @@
-//! Składa klip z prawdziwego strumienia H.264/AAC i zapisuje do $RECLIP_OUT.
-use reclip::{codec, ring::*, mp4, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
+//! Składa klip z prawdziwego strumienia H.264/AAC i zapisuje do $OUTSAVE_OUT.
+use outsave::{codec, ring::*, mp4, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 
 #[test]
 fn mux_real_streams() {
-    let Ok(dir) = std::env::var("RECLIP_OUT") else { return };
+    let Ok(dir) = std::env::var("OUTSAVE_OUT") else { return };
     let h = std::fs::read(format!("{dir}/v.h264")).unwrap();
     let a = std::fs::read(format!("{dir}/a.aac")).unwrap();
     let mut r = Ring::new(10, 2);
@@ -22,7 +22,7 @@ fn mux_real_streams() {
             if t > pts || ap + 7 > a.len() { break }
             let len = ((a[ap + 3] as usize & 3) << 11) | (a[ap + 4] as usize) << 3 | a[ap + 5] as usize >> 5;
             let hd = if a[ap + 1] & 1 == 1 { 7 } else { 9 };
-            let d: reclip::spool::Data = a[ap + hd..ap + len].into();
+            let d: outsave::spool::Data = a[ap + hd..ap + len].into();
             for tr in 0..2 { r.push_audio(tr, Packet { pts: t, key: true, data: d.clone() }); }
             ap += len;
             k += 1;
@@ -38,7 +38,7 @@ fn mux_real_streams() {
 
     // Wczytanie i zapis bez zmian daje ten sam plik, a cięcie zaczyna się dokładnie tam, gdzie trzeba.
     let path = std::path::PathBuf::from(format!("{dir}/out.mp4"));
-    let l = reclip::edit::load(&path).unwrap();
+    let l = outsave::edit::load(&path).unwrap();
     assert_eq!(l.names, ["Miks", "Gra"]);
     let mut again = Vec::new();
     mp4::write(&mut again, &l.clip, &["Miks", "Gra"], 1_798_000_000).unwrap();
@@ -46,10 +46,10 @@ fn mux_real_streams() {
     let cut = l.cut(2.5, 6.0, &[0]).unwrap();
     assert!((cut.seconds() - 3.5).abs() < 0.05, "{}", cut.seconds());
     let _ = std::fs::remove_file(format!("{dir}/cut.mp4"));
-    reclip::edit::save(&cut, &["Miks"], format!("{dir}/cut.mp4").as_ref()).unwrap();
+    outsave::edit::save(&cut, &["Miks"], format!("{dir}/cut.mp4").as_ref()).unwrap();
     // Cięcie już przyciętego pliku.
-    let l2 = reclip::edit::load(format!("{dir}/cut.mp4").as_ref()).unwrap();
+    let l2 = outsave::edit::load(format!("{dir}/cut.mp4").as_ref()).unwrap();
     let cut2 = l2.cut(1.25, 2.0, &[0]).unwrap();
     let _ = std::fs::remove_file(format!("{dir}/cut2.mp4"));
-    reclip::edit::save(&cut2, &["Miks"], format!("{dir}/cut2.mp4").as_ref()).unwrap();
+    outsave::edit::save(&cut2, &["Miks"], format!("{dir}/cut2.mp4").as_ref()).unwrap();
 }

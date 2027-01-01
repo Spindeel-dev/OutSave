@@ -1,4 +1,4 @@
-//! Wczytywanie klipów Reclip i cięcie bez ponownego kodowania.
+//! Wczytywanie klipów OutSave i cięcie bez ponownego kodowania.
 //!
 //! Obraz da się ciąć tylko na klatce kluczowej, więc zostawiamy klatki od poprzedniej kluczowej,
 //! a lista edycji w MP4 każe odtwarzaczowi zacząć dokładnie w wybranym miejscu.
@@ -188,7 +188,7 @@ pub fn load(path: &Path) -> Result<Loaded> {
     let mut video = None;
     let (mut audio, mut names) = (vec![], vec![]);
     for (_, trak) in boxes(&moov).filter(|b| b.0 == b"trak") {
-        let Some(r) = track(trak, scale, &f, len) else { bail!("{}", t("this video wasn't made by ReClip, so it can't be trimmed here")) };
+        let Some(r) = track(trak, scale, &f, len) else { bail!("{}", t("this video wasn't made by OutSave, so it can't be trimmed here")) };
         match r.video {
             Some(v) => video = Some((r.packets, v)),
             None => {
@@ -296,7 +296,7 @@ mod tests {
         };
         let mut good = Vec::new();
         mp4::write(&mut good, &c, &["Gra"], 0).unwrap();
-        let p = std::env::temp_dir().join(format!("reclip-zly-{}.mp4", std::process::id()));
+        let p = std::env::temp_dir().join(format!("outsave-zly-{}.mp4", std::process::id()));
         let mut seed = 1u32;
         for i in 0..3000 {
             let mut b = good.clone();

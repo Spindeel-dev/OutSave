@@ -5,7 +5,7 @@ Everything in the repository is ready. These steps need your own accounts.
 ## 1. Publish the project
 
 1. Turn on two-factor sign-in on GitHub (Settings > Password and authentication).
-2. Create a **public** repository called `ReClip` and push this folder. Check that `.github/workflows/build.yml` is there.
+2. Create a **public** repository called `OutSave` and push this folder. Check that `.github/workflows/build.yml` is there.
 3. Check that `CODE_SIGNING.md` lists everyone on the team.
 4. Wait for the green check under **Actions**, then make the first release:
    `git tag v0.10.0` and `git push origin v0.10.0`. It is published unsigned.
@@ -31,7 +31,7 @@ In GitHub > repository Settings > Secrets and variables > Actions:
 |---|---|---|
 | Secret | `SIGNPATH_API_TOKEN` | the token (paste it only here) |
 | Variable | `SIGNPATH_ORGANIZATION_ID` | organization ID from SignPath. This one turns signing on |
-| Variable | `SIGNPATH_PROJECT_SLUG` | only if the slug isn't `reclip` |
+| Variable | `SIGNPATH_PROJECT_SLUG` | only if the slug isn't `outsave` |
 | Variable | `SIGNPATH_POLICY_SLUG` | only if the slug isn't `release-signing` |
 
 ## 4. Every release
@@ -44,7 +44,7 @@ In GitHub > repository Settings > Secrets and variables > Actions:
 A release is published only if every signature is valid. If SignPath rejects the installer because of its product name or version,
 the reason may be that Inno Setup pads these texts with spaces: ask SignPath support how to write the rule.
 
-## If an antivirus flags ReClip
+## If an antivirus flags OutSave
 
 New unsigned programs are often flagged by automatic guesses (Microsoft names ending in `!ml`).
 

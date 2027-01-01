@@ -1,6 +1,6 @@
 //! Wersja z Microsoft Store (MSIX). Windows trzyma tam rejestr i AppData programu osobno,
 //! więc wpis w kluczu Run nie działa, a inne programy nie widzą pliku dziennika pod zwykłą ścieżką.
-//! W zwykłym reclip.exe `packaged()` zwraca `false` i nic z tego pliku nie jest używane.
+//! W zwykłym outsave.exe `packaged()` zwraca `false` i nic z tego pliku nie jest używane.
 use super::{config_path, log, log_path};
 use crate::config::Config;
 use std::{path::PathBuf, sync::OnceLock};
@@ -33,7 +33,7 @@ fn winrt<T: Send + 'static>(what: &str, f: impl FnOnce() -> Result<T> + Send + '
 
 /// Ta sama nazwa jest w packaging/msix/AppxManifest.xml.
 fn task() -> Result<StartupTask> {
-    StartupTask::GetAsync(h!("ReClipStartup"))?.join()
+    StartupTask::GetAsync(h!("OutSaveStartup"))?.join()
 }
 fn is_on(s: StartupTaskState) -> bool {
     s == StartupTaskState::Enabled || s == StartupTaskState::EnabledByPolicy
@@ -76,7 +76,7 @@ pub fn real_log_path() -> PathBuf {
         return usual;
     }
     winrt("log path", || ApplicationData::Current()?.LocalCacheFolder()?.Path())
-        .map(|p| PathBuf::from(p.to_string()).join("Local").join("Reclip").join("reclip.log"))
+        .map(|p| PathBuf::from(p.to_string()).join("Local").join("OutSave").join("outsave.log"))
         .filter(|p| p.exists())
         .unwrap_or(usual)
 }

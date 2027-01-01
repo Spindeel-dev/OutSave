@@ -3,7 +3,7 @@
 ---@param name string? shown in the player's library
 ---@param delay number? seconds to keep recording first
 local function clip(player, name, delay)
-    TriggerClientEvent('reclip:clip', player, name, delay)
+    TriggerClientEvent('outsave:clip', player, name, delay)
 end
 exports('clip', clip)
 

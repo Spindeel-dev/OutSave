@@ -1,20 +1,20 @@
 [package]
-name = "reclip"
-version = "0.10.0"
+name = "outsave"
+version = "0.11.0"
 edition = "2021"
-description = "ReClip - instant replay recorder for games"
+description = "OutSave - instant replay recorder for games"
 license = "GPL-3.0-or-later"
 publish = false
 build = "build.rs"
-default-run = "reclip"
+default-run = "outsave"
 
 [[bin]]
-name = "reclip"
+name = "outsave"
 path = "src/main.rs"
 
 # Wtyczka do Stream Decka.
 [[bin]]
-name = "reclip-streamdeck"
+name = "outsave-streamdeck"
 path = "src/bin/streamdeck.rs"
 
 [dependencies]

@@ -131,10 +131,10 @@ impl Overlay {
     pub fn new() -> Option<Overlay> {
         unsafe {
             let inst = GetModuleHandleW(None).ok()?;
-            let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst.into(), lpszClassName: w!("ReclipOverlay"), ..Default::default() };
+            let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst.into(), lpszClassName: w!("OutSaveOverlay"), ..Default::default() };
             RegisterClassW(&class);
             let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
-            let hwnd = CreateWindowExW(ex, w!("ReclipOverlay"), w!(""), WS_POPUP, 0, 0, 10, 10, None, None, Some(inst.into()), None).ok()?;
+            let hwnd = CreateWindowExW(ex, w!("OutSaveOverlay"), w!(""), WS_POPUP, 0, 0, 10, 10, None, None, Some(inst.into()), None).ok()?;
             let hidden = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE).is_ok();
             if !hidden {
                 super::log("overlay: this Windows can't hide it from recordings, so only short notifications are shown");

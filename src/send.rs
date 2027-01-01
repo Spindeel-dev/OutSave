@@ -4,7 +4,7 @@ use crate::i18n::{t, tf};
 use serde_json::{json, Value};
 
 /// Adres można podmienić tylko przy kompilacji, do testów.
-pub const API: &str = match option_env!("RECLIP_DISCORD") {
+pub const API: &str = match option_env!("OUTSAVE_DISCORD") {
     Some(s) => s,
     None => "https://discord.com/api/v10/webhooks/",
 };

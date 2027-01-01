@@ -59,7 +59,7 @@ impl Window {
             (_, State::Paused) => (WARN, t("Buffer paused").into()),
             (_, State::Disabled) => (MUTED, t("Buffer off").into()),
             (_, State::Error) => (REC, t("Recording isn't working").into()),
-            (_, State::Off) => (MUTED, t("ReClip is off").into()),
+            (_, State::Off) => (MUTED, t("OutSave is off").into()),
         };
         let g = ui.painter().layout_no_wrap(text.clone(), body(14.5), TEXT);
         let (rect, r) = ui.allocate_exact_size(vec2(g.size().x + 40.0, 36.0), Sense::click());
@@ -85,7 +85,7 @@ impl Window {
             State::Paused => t("Recording paused").into(),
             State::Disabled => t("The replay buffer is off").into(),
             State::Error => t("Recording isn't working").into(),
-            State::Off => t("ReClip is off").into(),
+            State::Off => t("OutSave is off").into(),
         };
         let sub = match s {
             State::Recording => tf("{0} saves the last {1}.", &[self.saved.skrot.clone(), self.clip_length()]),

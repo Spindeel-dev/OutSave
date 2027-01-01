@@ -3,18 +3,18 @@
 <head><meta charset="utf-8"></head>
 <body style="background: transparent">
 <script>
-// ReClip listens only on the player's own PC and only saves a clip there. Nothing is sent back to the server.
-const RECLIP = 'http://127.0.0.1:47650/';
+// OutSave listens only on the player's own PC and only saves a clip there. Nothing is sent back to the server.
+const OUTSAVE = 'http://127.0.0.1:47650/';
 
 async function ask(path, body) {
     // Plain text needs no extra permission request from the browser.
-    const r = await fetch(RECLIP + path, body ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) } : {});
+    const r = await fetch(OUTSAVE + path, body ? { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) } : {});
     return r.json();
 }
 
 window.addEventListener('message', async ({ data }) => {
     if (data.action === 'clip') {
-        // Most players won't have ReClip, so no answer is normal.
+        // Most players won't have OutSave, so no answer is normal.
         ask('clip', { reason: data.reason, delay: data.delay }).catch(() => {});
     } else if (data.action === 'ping') {
         const r = await ask('ping').catch(() => null);

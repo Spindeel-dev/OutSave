@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes THIRD-PARTY.txt: every component inside reclip.exe with its license text.
+"""Writes THIRD-PARTY.txt: every component inside outsave.exe with its license text.
 Run from the project folder after changing dependencies: python packaging/licenses.py"""
 import json, pathlib, subprocess
 
@@ -14,10 +14,10 @@ def cargo(*a):
 tree = cargo("tree", "--locked", "--target", TARGET, "-e", "normal", "--prefix", "none", "-f", "{p}")
 used = {tuple(l.split()[:2]) for l in tree.splitlines() if l.strip()}
 packages = [p for p in json.loads(cargo("metadata", "--locked", "--format-version", "1"))["packages"]
-            if (p["name"], "v" + p["version"]) in used and p["name"] != "reclip"]
+            if (p["name"], "v" + p["version"]) in used and p["name"] != "outsave"]
 packages.sort(key=lambda p: (p["name"], p["version"]))
 
-out = ["ReClip is free software under the GNU General Public License v3.0 or later (see LICENSE).",
+out = ["OutSave is free software under the GNU General Public License v3.0 or later (see LICENSE).",
        "It contains the components below, each under its own license.",
        "Components without a text of their own further down use the standard text of the named license, also printed here.", ""]
 texts = {}

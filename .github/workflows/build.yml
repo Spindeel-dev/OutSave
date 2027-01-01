@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  # The C runtime goes inside reclip.exe, so users don't need to install it.
+  # The C runtime goes inside outsave.exe, so users don't need to install it.
   RUSTFLAGS: -C target-feature=+crt-static
 
 jobs:
@@ -31,18 +31,18 @@ jobs:
       - run: ./packaging/msix/build.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: reclip-exe
+          name: outsave-exe
           path: |
-            target/release/reclip.exe
-            target/release/reclip-streamdeck.exe
+            target/release/outsave.exe
+            target/release/outsave-streamdeck.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          name: reclip-unsigned
+          name: outsave-unsigned
           path: |
-            dist/ReClip-Setup.exe
-            dist/ReClip-portable.zip
-            dist/ReClip.streamDeckPlugin
+            dist/OutSave-Setup.exe
+            dist/OutSave-portable.zip
+            dist/OutSave.streamDeckPlugin
             dist/msix/*.msix
           if-no-files-found: error
 
@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: reclip-exe
+          name: outsave-exe
           path: target/release
       - id: version
         run: '"number=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT'
@@ -89,7 +89,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'reclip' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'outsave' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: program
           github-artifact-id: ${{ steps.program.outputs.artifact-id }}
@@ -106,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: to-sign-installer
-          path: dist/ReClip-Setup.exe
+          path: dist/OutSave-Setup.exe
           if-no-files-found: error
       - name: Sign the installer (approve in SignPath)
         if: env.SIGN == 'true'
@@ -114,7 +114,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'reclip' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'outsave' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: installer
           github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
@@ -126,8 +126,8 @@ jobs:
       - name: Check every signature
         if: env.SIGN == 'true'
         run: |
-          Copy-Item dist/signed-installer/ReClip-Setup.exe dist/ReClip-Setup.exe -Force
-          foreach ($f in "dist/signed/reclip.exe", "dist/signed/reclip-streamdeck.exe", "dist/signed/ReClip-Uninstall.exe", "dist/ReClip-Setup.exe") {
+          Copy-Item dist/signed-installer/OutSave-Setup.exe dist/OutSave-Setup.exe -Force
+          foreach ($f in "dist/signed/outsave.exe", "dist/signed/outsave-streamdeck.exe", "dist/signed/OutSave-Uninstall.exe", "dist/OutSave-Setup.exe") {
             $s = Get-AuthenticodeSignature $f
             Write-Host "$f : $($s.Status) : $($s.SignerCertificate.Subject)"
             if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "SignPath Foundation") {
@@ -142,7 +142,9 @@ jobs:
         run: |
           $page = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
           Push-Location dist
-          "ReClip-Setup.exe", "ReClip-portable.zip", "ReClip.streamDeckPlugin" | ForEach-Object {
+          # ReClip, the old name, looks for this file when it updates itself.
+          Copy-Item OutSave-Setup.exe ReClip-Setup.exe
+          "OutSave-Setup.exe", "OutSave-portable.zip", "OutSave.streamDeckPlugin", "ReClip-Setup.exe" | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $_"
           } | Set-Content SHA256SUMS.txt
           $signing = if ($env:SIGN -eq "true") {
@@ -151,13 +153,14 @@ jobs:
             "These files are **not signed** yet, so Windows may show a warning. Compare them with ``SHA256SUMS.txt`` if you like."
           }
           @(
-            "ReClip is an instant replay recorder for games on Windows 10 (1803+) and 11. It saves the last moments of your game as an MP4 when you press F8."
+            "OutSave (called ReClip before 0.11) is an instant replay recorder for games on Windows 10 (1803+) and 11. It saves the last moments of your game as an MP4 when you press F8."
             ""
-            "- ``ReClip-Setup.exe`` installs ReClip for your account, no administrator rights needed. Remove it in Windows Settings > Apps."
-            "- ``ReClip-portable.zip`` runs without installing."
-            "- ``ReClip.streamDeckPlugin`` adds ReClip buttons to an Elgato Stream Deck. It is also in both files above."
+            "- ``OutSave-Setup.exe`` installs OutSave for your account, no administrator rights needed. Remove it in Windows Settings > Apps."
+            "- ``OutSave-portable.zip`` runs without installing."
+            "- ``OutSave.streamDeckPlugin`` adds OutSave buttons to an Elgato Stream Deck. It is also in both files above."
+            "- ``ReClip-Setup.exe`` is the same installer under the old name. ReClip uses it to update itself to OutSave."
             ""
             "$signing [Code signing policy]($page/blob/main/CODE_SIGNING.md) - [Privacy]($page/blob/main/PRIVACY.md)"
           ) | Set-Content notes.md
-          gh release create $env:GITHUB_REF_NAME ReClip-Setup.exe ReClip-portable.zip ReClip.streamDeckPlugin SHA256SUMS.txt --verify-tag --title "ReClip $env:GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          gh release create $env:GITHUB_REF_NAME OutSave-Setup.exe OutSave-portable.zip OutSave.streamDeckPlugin ReClip-Setup.exe SHA256SUMS.txt --verify-tag --title "OutSave $env:GITHUB_REF_NAME" --notes-file notes.md --generate-notes
           if ($LASTEXITCODE -ne 0) { throw "gh failed" }

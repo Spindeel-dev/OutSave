@@ -21,6 +21,7 @@ use windows::{
     },
 };
 
+/// Stare nazwy zostają w środku, żeby nowa wersja, stara wersja i wtyczka Stream Decka widziały się nawzajem.
 pub const RECORDER_CLASS: PCWSTR = w!("ReclipWnd");
 /// Polecenia z okna; WPARAM to `Command`.
 pub const WM_COMMAND_UI: u32 = WM_APP + 10;
@@ -43,7 +44,7 @@ fn window_text(h: HWND) -> String {
 pub fn state() -> (State, String) {
     match recorder() {
         Some(h) => parse_state(&window_text(h)),
-        None => (State::Off, t("ReClip isn't running in the background.").into()),
+        None => (State::Off, t("OutSave isn't running in the background.").into()),
     }
 }
 
@@ -86,12 +87,12 @@ pub fn stream_deck() -> (bool, Option<PathBuf>) {
             let _ = RegCloseKey(k);
         }
     }
-    let file = std::env::current_exe().ok().map(|e| e.with_file_name("ReClip.streamDeckPlugin")).filter(|p| p.exists());
+    let file = std::env::current_exe().ok().map(|e| e.with_file_name("OutSave.streamDeckPlugin")).filter(|p| p.exists());
     (app, file)
 }
 /// Zasób dla właścicieli serwerów FiveM, obok programu.
 pub fn fivem_resource() -> Option<PathBuf> {
-    std::env::current_exe().ok().map(|e| e.with_file_name("ReClip-FiveM.zip")).filter(|p| p.exists())
+    std::env::current_exe().ok().map(|e| e.with_file_name("OutSave-FiveM.zip")).filter(|p| p.exists())
 }
 
 fn steam() -> Option<PathBuf> {
@@ -135,7 +136,7 @@ fn offline(e: anyhow::Error) -> String {
 pub fn send_clip(address: &str, file: &Path, name: &str, text: &str, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<Option<String>, String> {
     use std::io::Read;
     let (_, guild) = webhook(address)?;
-    let boundary = format!("ReClip{:x}", super::now());
+    let boundary = format!("OutSave{:x}", super::now());
     let (head, tail) = send::form(&boundary, name, text);
     let f = std::fs::File::open(file).map_err(|e| e.to_string())?;
     let length = head.len() as u64 + f.metadata().map_err(|e| e.to_string())?.len() + tail.len() as u64;
@@ -161,7 +162,7 @@ pub fn from_store() -> bool {
 }
 /// Czy otwarte jest okno programu.
 pub fn window_open() -> bool {
-    unsafe { FindWindowW(None, w!("ReClip")) }.is_ok_and(|h| window_info(h).is_some_and(|i| i.exe.to_lowercase().starts_with("reclip")))
+    unsafe { FindWindowW(None, w!("OutSave")) }.is_ok_and(|h| window_info(h).is_some_and(|i| super::ours(&i.exe)))
 }
 /// Ile sekund nikt nie ruszał myszy ani klawiatury.
 pub fn away_seconds() -> u32 {
@@ -225,11 +226,11 @@ pub fn clips_folder(cfg: &Config) -> PathBuf {
             let s = p.to_string();
             CoTaskMemFree(Some(p.0 as _));
             if let Ok(s) = s {
-                return PathBuf::from(s).join("Reclip");
+                return super::named(PathBuf::from(s));
             }
         }
     }
-    std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Videos").join("Reclip")
+    super::named(std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Videos"))
 }
 
 pub fn pick_folder() -> Option<String> {
@@ -520,14 +521,14 @@ pub fn window_info(h: HWND) -> Option<WindowInfo> {
     }
 }
 
-/// (plik exe, tytuł okna) widocznych programów, bez samego Reclip i Eksploratora.
+/// (plik exe, tytuł okna) widocznych programów, bez samego OutSave i Eksploratora.
 pub fn running_apps() -> Vec<(String, String)> {
     unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
         let v = &mut *(lp.0 as *mut Vec<(String, String)>);
         if IsWindowVisible(h).as_bool() && GetWindowTextLengthW(h) > 0 {
             if let Some(i) = window_info(h) {
                 let low = i.exe.to_lowercase();
-                let skip = low == "explorer.exe" || low.starts_with("reclip") || low == "applicationframehost.exe" || low == "textinputhost.exe";
+                let skip = low == "explorer.exe" || super::ours(&low) || low == "applicationframehost.exe" || low == "textinputhost.exe";
                 if !skip && !v.iter().any(|x| x.0 == i.exe) {
                     v.push((i.exe.clone(), i.title.clone()));
                 }
@@ -740,7 +741,7 @@ pub fn local(t: std::time::SystemTime) -> [u16; 5] {
 /// Nowa wersja uruchomiona z innego folderu zastępuje tę, która działa w tle.
 pub fn replace_other_copy() {
     let Some(me) = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_lowercase()) else { return };
-    let other = |h: HWND| window_info(h).is_some_and(|i| i.exe.to_lowercase().starts_with("reclip") && i.path.to_lowercase() != me);
+    let other = |h: HWND| window_info(h).is_some_and(|i| super::ours(&i.exe) && i.path.to_lowercase() != me);
     if recorder().is_none_or(|h| !other(h)) {
         return;
     }
@@ -751,12 +752,17 @@ pub fn replace_other_copy() {
 /// Dla instalatora i odinstalowania: zamyka okno i nagrywarkę, zapisując trwające nagranie.
 pub fn quit_all() {
     log("closing for the installer");
-    close(|h| window_info(h).is_some_and(|i| i.exe.to_lowercase().starts_with("reclip")));
+    close(|h| window_info(h).is_some_and(|i| super::ours(&i.exe)));
+}
+
+/// Okna programu, także sprzed zmiany nazwy.
+fn windows() -> Vec<HWND> {
+    [w!("OutSave"), w!("ReClip")].into_iter().filter_map(|t| unsafe { FindWindowW(None, t).ok() }).collect()
 }
 
 fn close(which: impl Fn(HWND) -> bool) {
     unsafe {
-        if let Some(w) = FindWindowW(None, w!("ReClip")).ok().filter(|w| which(*w)) {
+        for w in windows().into_iter().filter(|w| which(*w)) {
             let _ = PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
         if let Some(h) = recorder().filter(|h| which(*h)) {
@@ -765,8 +771,7 @@ fn close(which: impl Fn(HWND) -> bool) {
     }
     // Zapis trwającego nagrania może chwilę potrwać.
     for _ in 0..100 {
-        let window = unsafe { FindWindowW(None, w!("ReClip")).ok() };
-        if ![recorder(), window].into_iter().flatten().any(&which) {
+        if !windows().into_iter().chain(recorder()).any(&which) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));

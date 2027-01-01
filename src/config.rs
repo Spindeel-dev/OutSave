@@ -466,7 +466,7 @@ impl Config {
     }
 
     pub fn save(&self, path: &std::path::Path) -> Result<()> {
-        let text = format!("# ReClip settings. Easiest to change in the app window.\n{}", toml::to_string(self)?);
+        let text = format!("# OutSave settings. Easiest to change in the app window.\n{}", toml::to_string(self)?);
         std::fs::create_dir_all(path.parent().context("settings folder")?)?;
         let tmp = path.with_extension("nowy");
         std::fs::write(&tmp, text)?;
@@ -624,7 +624,7 @@ mod tests {
     #[test]
     fn save_and_load() {
         let c = Config { sekundy: 1200, jakosc: Quality::Najwyzsza, folder: "D:\\Klipy 'x'".into(), ..Default::default() };
-        let p = std::env::temp_dir().join(format!("reclip-cfg-{}", std::process::id())).join("config.toml");
+        let p = std::env::temp_dir().join(format!("outsave-cfg-{}", std::process::id())).join("config.toml");
         c.save(&p).unwrap();
         assert_eq!(Config::load(&p).unwrap(), c);
         std::fs::remove_dir_all(p.parent().unwrap()).unwrap();

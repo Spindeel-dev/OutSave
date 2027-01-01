@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Slug in SignPath: program. First request of a release: ReClip itself, its Stream Deck plugin and the setup's inner program. -->
+<!-- Slug in SignPath: program. First request of a release: OutSave itself, its Stream Deck plugin and the setup's inner program. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="reclip.exe" product-name="ReClip" product-version="${version}">
+    <pe-file path="outsave.exe" product-name="OutSave" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="reclip-streamdeck.exe" product-name="ReClip" product-version="${version}">
+    <pe-file path="outsave-streamdeck.exe" product-name="OutSave" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="ReClip-Uninstall.exe" product-name="ReClip" product-version="${version}">
+    <pe-file path="OutSave-Uninstall.exe" product-name="OutSave" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

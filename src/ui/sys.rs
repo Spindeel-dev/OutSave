@@ -1,7 +1,7 @@
 //! Połączenie okna z systemem i z nagrywarką. Poza Windows: atrapy do podglądu wyglądu.
 use super::State;
 
-pub const TITLE: &str = "ReClip";
+pub const TITLE: &str = "OutSave";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
@@ -49,7 +49,7 @@ mod fake {
     use std::{path::{Path, PathBuf}, sync::{atomic::Ordering::Relaxed, Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 
     fn root() -> PathBuf {
-        std::env::var_os("RECLIP_DEMO").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+        std::env::var_os("OUTSAVE_DEMO").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
     }
     fn clock() -> f64 {
         static T: OnceLock<Instant> = OnceLock::new();
@@ -62,7 +62,7 @@ mod fake {
         root().join("klipy")
     }
     pub fn state() -> (State, String) {
-        parse_state(&std::env::var("RECLIP_STATE").unwrap_or("N|Counter-Strike 2".into()))
+        parse_state(&std::env::var("OUTSAVE_STATE").unwrap_or("N|Counter-Strike 2".into()))
     }
     pub fn telemetry() -> Option<&'static Telemetry> {
         static T: OnceLock<Telemetry> = OnceLock::new();
@@ -78,7 +78,7 @@ mod fake {
         t.hardware.store(1, Relaxed);
         t.cpu.store(13, Relaxed);
         t.mic_open.store(1, Relaxed);
-        if let Some(s) = std::env::var("RECLIP_UPDATE").ok().and_then(|s| s.parse().ok()) {
+        if let Some(s) = std::env::var("OUTSAVE_UPDATE").ok().and_then(|s| s.parse().ok()) {
             t.update.store(s, Relaxed);
             t.update_version.store(crate::update::Version(0, 8, 0).pack(), Relaxed);
         }
@@ -88,7 +88,7 @@ mod fake {
         t.peak_game.store(9000 + ((c * 9.0).sin() * 5000.0) as u32, Relaxed);
         t.peak_mic.store(4500 + ((c * 7.0).sin() * 2000.0) as u32, Relaxed);
         t.set_gpu("NVIDIA GeForce RTX 4060");
-        if std::env::var_os("RECLIP_REC").is_some() {
+        if std::env::var_os("OUTSAVE_REC").is_some() {
             t.rec.store(1, Relaxed);
             t.rec_seconds.store(151 + c as u32, Relaxed);
         }
@@ -261,10 +261,10 @@ mod fake {
         false
     }
     pub fn stream_deck() -> (bool, Option<PathBuf>) {
-        (std::env::var_os("RECLIP_NO_DECK").is_none(), Some("ReClip.streamDeckPlugin".into()))
+        (std::env::var_os("OUTSAVE_NO_DECK").is_none(), Some("OutSave.streamDeckPlugin".into()))
     }
     pub fn fivem_resource() -> Option<PathBuf> {
-        Some("ReClip-FiveM.zip".into())
+        Some("OutSave-FiveM.zip".into())
     }
     pub fn webhook(_: &str) -> Result<(String, String), String> {
         std::thread::sleep(Duration::from_millis(400));
@@ -277,7 +277,7 @@ mod fake {
                 return Err("cancelled".into());
             }
         }
-        if std::env::var_os("RECLIP_SEND_FAIL").is_some() { Err(crate::send::problem(413)) } else { Ok(Some("https://discord.com/channels/1/2/3".into())) }
+        if std::env::var_os("OUTSAVE_SEND_FAIL").is_some() { Err(crate::send::problem(413)) } else { Ok(Some("https://discord.com/channels/1/2/3".into())) }
     }
     pub fn temp_clip() -> PathBuf {
         root().join("wysylka.mp4")

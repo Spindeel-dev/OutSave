@@ -137,7 +137,7 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 pub fn message(text: &str, icon: MESSAGEBOX_STYLE) {
     unsafe {
-        MessageBoxW(None, PCWSTR(wide(text).as_ptr()), w!("ReClip"), icon | MB_OK | MB_SETFOREGROUND);
+        MessageBoxW(None, PCWSTR(wide(text).as_ptr()), w!("OutSave"), icon | MB_OK | MB_SETFOREGROUND);
     }
 }
 
@@ -191,7 +191,7 @@ impl App {
             hIcon: self.icons[self.engine.is_some() as usize],
             ..Default::default()
         };
-        copy_text(&mut d.szTip, &format!("ReClip: {}", self.tip()));
+        copy_text(&mut d.szTip, &format!("OutSave: {}", self.tip()));
         if let Some((title, text, error)) = balloon {
             d.uFlags |= NIF_INFO;
             d.dwInfoFlags = NIIF_NOSOUND | if error { NIIF_WARNING } else { NIIF_INFO };
@@ -627,7 +627,7 @@ impl App {
             let ask = move |a| {
                 let (tx, rx) = mpsc::channel();
                 post(hwnd, WM_FIVEM, Asked(a, tx));
-                rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(Err("ReClip is busy"))
+                rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(Err("OutSave is busy"))
             };
             match fivem::Server::start(fivem::PORT, ask) {
                 Ok(s) => self.server = Some(s),
@@ -648,7 +648,7 @@ impl App {
             return self.round(&body);
         }
         if !self.cfg.fivem {
-            return Err("turned off in ReClip");
+            return Err("turned off in OutSave");
         }
         shell::own_telemetry().fivem.store(fivem::HEARD, Relaxed);
         if self.game.as_ref().is_none_or(|g| g.key != "fivem") {
@@ -960,7 +960,7 @@ fn menu(hwnd: HWND) {
         let check = |b| if b { MF_CHECKED } else { MF_UNCHECKED };
         add(0, &status, MF_GRAYED);
         line();
-        add(M_WINDOW, t("Open ReClip"), MF_ENABLED);
+        add(M_WINDOW, t("Open OutSave"), MF_ENABLED);
         add(M_SAVE, &format!("{}\t{hotkey}", t("Save clip")), if recording { MF_ENABLED } else { MF_GRAYED });
         add(M_RECORD, &if screen { format!("{}\t{stop}", t("Stop screen recording")) } else { format!("{}\t{start}", t("Record screen")) }, MF_ENABLED);
         add(M_PAUSE, t("Pause recording"), check(paused));
@@ -1072,7 +1072,7 @@ pub fn run(open_window: bool) -> Result<bool> {
             return Ok(false);
         }
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        log(&format!("start ReClip {}", env!("CARGO_PKG_VERSION")));
+        log(&format!("start OutSave {}", env!("CARGO_PKG_VERSION")));
         shell::adopt_klipo();
         let (cfg, bad) = match Config::load(&config_path()) {
             Ok(c) => (c, None),
@@ -1129,7 +1129,7 @@ pub fn run(open_window: bool) -> Result<bool> {
             None => app.tick(),
         }
         if super::update::finished() {
-            app.balloon(t("ReClip was updated"), &tf("Version {0} is running.", &[env!("CARGO_PKG_VERSION").into()]), false);
+            app.balloon(t("OutSave was updated"), &tf("Version {0} is running.", &[env!("CARGO_PKG_VERSION").into()]), false);
         }
         app.publish();
         APP.with(|a| *a.borrow_mut() = Some(app));
@@ -1140,7 +1140,7 @@ pub fn run(open_window: bool) -> Result<bool> {
             shell::show_window();
         }
         SetTimer(Some(hwnd), 1, 1000, None);
-        // Wtyczka Stream Decka uruchamia stąd ReClip, gdy jest zamknięty.
+        // Wtyczka Stream Decka uruchamia stąd OutSave, gdy jest zamknięty.
         if let Ok(exe) = std::env::current_exe() {
             let _ = std::fs::write(super::cache_dir("program.txt"), exe.to_string_lossy().as_bytes());
         }

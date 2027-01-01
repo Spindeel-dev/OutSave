@@ -1,11 +1,11 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.reclip.recorder",
-  "Name": "ReClip",
+  "Name": "OutSave",
   "Version": "0.10.0.0",
-  "Author": "ReClip open source project",
-  "Description": "Save clips, record the screen and mute your microphone in ReClip clips. Needs ReClip on the same PC.",
-  "Category": "ReClip",
+  "Author": "OutSave open source project",
+  "Description": "Save clips, record the screen and mute your microphone in OutSave clips. Needs OutSave on the same PC.",
+  "Category": "OutSave",
   "CategoryIcon": "imgs/category",
   "Icon": "imgs/plugin",
   "SDKVersion": 2,
@@ -18,8 +18,8 @@
       "MinimumVersion": "10"
     }
   ],
-  "CodePath": "reclip-streamdeck.exe",
-  "CodePathWin": "reclip-streamdeck.exe",
+  "CodePath": "outsave-streamdeck.exe",
+  "CodePathWin": "outsave-streamdeck.exe",
   "Actions": [
     {
       "UUID": "com.reclip.recorder.save",
@@ -191,8 +191,8 @@
     },
     {
       "UUID": "com.reclip.recorder.open",
-      "Name": "Open ReClip",
-      "Tooltip": "Opens the ReClip window, or starts ReClip",
+      "Name": "Open OutSave",
+      "Tooltip": "Opens the OutSave window, or starts OutSave",
       "Icon": "imgs/list-open",
       "Controllers": [
         "Keypad"
@@ -201,8 +201,8 @@
       "States": [
         {
           "Image": "imgs/open",
-          "Name": "ReClip",
-          "Title": "ReClip",
+          "Name": "OutSave",
+          "Title": "OutSave",
           "TitleAlignment": "bottom",
           "FontSize": 12
         }

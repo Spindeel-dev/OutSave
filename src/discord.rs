@@ -4,11 +4,11 @@ use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 
-/// Numer aplikacji ReClip z discord.com/developers. Nie jest tajny. Pusty = użytkownik wpisuje własny w ustawieniach.
+/// Numer aplikacji OutSave z discord.com/developers. Nie jest tajny. Pusty = użytkownik wpisuje własny w ustawieniach.
 pub const APP_ID: &str = "1587952968509038705";
 
 /// Najwyżej 31 bajtów. Po angielsku, bo czytają go inni.
-const BUTTON: &str = "Download ReClip";
+const BUTTON: &str = "Download OutSave";
 
 /// Stan połączenia dla okna ustawień.
 pub const OFF: u32 = 0;
@@ -91,7 +91,7 @@ pub fn show(io: &mut (impl Read + Write), a: Option<&Activity>, n: u64) -> Resul
     let activity = a.map(|a| {
         let mut v = json!({
             "timestamps": {"start": a.start * 1000},
-            "assets": {"large_image": "logo", "large_text": "ReClip"},
+            "assets": {"large_image": "logo", "large_text": "OutSave"},
             "instance": false,
         });
         for (k, s) in [("details", &a.details), ("state", &a.state)] {

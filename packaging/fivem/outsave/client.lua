@@ -2,7 +2,7 @@ local RESOURCE = GetCurrentResourceName()
 local lastVictim = {}
 local diedAt = -100000
 
---- Asks ReClip on this player's PC to save a clip. Does nothing if they don't use it.
+--- Asks OutSave on this player's PC to save a clip. Does nothing if they don't use it.
 ---@param name string? shown in the player's library
 ---@param delay number? seconds to keep recording first
 local function clip(name, delay)
@@ -10,7 +10,7 @@ local function clip(name, delay)
 end
 exports('clip', clip)
 
-RegisterNetEvent('reclip:clip', function(name, delay)
+RegisterNetEvent('outsave:clip', function(name, delay)
     clip(name, delay)
 end)
 
@@ -56,7 +56,7 @@ if Config.Command then
         cb('ok')
         local text = Config.Text[data.state]
         if text then
-            TriggerEvent('chat:addMessage', { args = { 'ReClip', text } })
+            TriggerEvent('chat:addMessage', { args = { 'OutSave', text } })
             print(('[%s] %s %s'):format(RESOURCE, text, data.why or ''))
         end
     end)
