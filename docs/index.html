@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OutSave</title>
+<meta name="claude:search" content="Website of OutSave, a free instant replay recorder for PC games on Windows, similar to Medal. It shows the app's library, editor and montage on a mint and black page, with a download button, the features, setup for FiveM servers, installation help and questions, in English and Polish.">
+<meta name="description" content="Free, open source instant replay for PC games. Press F8 and the last 15 seconds to 20 minutes are saved as a clip. Windows 10 and 11.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#00F4D0">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OutSave: press F8 and keep the last minute of your game">
+<meta property="og:description" content="Free, open source instant replay for PC games on Windows 10 and 11.">
+<meta property="og:url" content="https://spindeel-dev.github.io/OutSave/">
+<meta property="og:image" content="https://spindeel-dev.github.io/OutSave/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face{font-family:Kanit;font-style:italic;font-weight:800;font-display:swap;src:url(fonts/kanit-latin-800-italic.woff2)}
+@font-face{font-family:Kanit;font-style:italic;font-weight:800;font-display:swap;src:url(fonts/kanit-latin-ext-800-italic.woff2);unicode-range:U+0100-02FF}
+@font-face{font-family:Onest;font-weight:400;font-display:swap;src:url(fonts/onest-regular.woff2)}
+@font-face{font-family:Onest;font-weight:700;font-display:swap;src:url(fonts/onest-bold.woff2)}
+/* The logo's own colours: mint field, ink, paper, and red only for recording. */
+:root{--mint:#00F4D0;--ink:#0B0D11;--paper:#F3F6F8;--rec:#FF5C54;--line:#2A313A;--soft:#A9B3BD}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px;-webkit-text-size-adjust:100%}
+body{margin:0;color-scheme:light;background:var(--ink);color:var(--ink);font:17px/1.6 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:italic 800 clamp(32px,4.4vw,52px)/1.05 Kanit,Onest,sans-serif;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font-size:19px;line-height:1.35;margin:0 0 6px}p{margin:0;max-width:64ch}a{color:inherit;text-underline-offset:3px}
+img{display:block;width:100%;height:auto}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.in{max-width:1240px;margin-inline:auto;padding-inline:clamp(16px,4vw,40px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 26px;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;text-decoration:none}
+.btn:hover{background:#252B34}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--mint)}
+.nav{display:flex;align-items:center;flex-wrap:wrap;gap:4px 26px;padding-block:14px}
+.nav a{text-decoration:none;font-weight:700;padding:10px 0}.nav a:hover{text-decoration:underline}
+.nav .brand{display:flex;align-items:center;gap:9px;margin-right:auto;font:italic 800 30px/1 Kanit,sans-serif}.nav .brand:hover{text-decoration:none}
+.lang{display:flex;border:2px solid var(--ink);border-radius:9px;overflow:hidden}
+.lang button{border:0;background:none;min-width:46px;height:40px;font-weight:700;font-size:15px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--mint)}.lang button:focus-visible{outline-offset:-5px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(14px,1.6vw,22px) clamp(24px,2.6vw,34px)}
+.hero h1{font-size:clamp(38px,5vw,64px);line-height:1}
+.hero p{margin-top:18px;font-size:18px}
+.get{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:22px}.get a:not(.btn){font-weight:700;padding:10px 0}
+.hero .small{font-size:15px;margin-top:12px}
+.screen{background:var(--ink);padding:8px;border-radius:14px}.screen img{border-radius:8px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.nav .hide{display:none}}@media(max-width:480px){.nav .gh{display:none}}
+</style>
+<header class="top">
+<nav class="nav in">
+<a class="brand" href="#top" id="top"><svg width="38" height="38" viewBox="0 0 256 256" aria-hidden="true"><g fill="#0B0D11"><path d="M102.8 31.9A112 112 0 0 1 238.6 158.5L177.8 185.8A67 67 0 0 0 104.0 78.5Z"/><path d="M16.1 137.1Q17 120 28 120H49Q61 120 61 131L61.2 136.3A67 67 0 0 0 169.2 193.8L236.7 168.1A112 112 0 0 1 16.1 137.1Z"/><path stroke="#0B0D11" stroke-width="18" stroke-linejoin="round" d="M100 11V104L38 67Z"/></g><circle cx="128" cy="141" r="35" fill="#FF5C54"/></svg>OutSave</a>
+<a class="hide" href="#features" data-t="nFeatures">Features</a>
+<a class="hide" href="#fivem">FiveM</a>
+<a class="hide" href="#install" data-t="nInstall">Install</a>
+<a class="gh" href="https://github.com/Spindeel-dev/OutSave">GitHub</a>
+<div class="lang" role="group" aria-label="Language"><button type="button" id="l-en" lang="en" aria-label="English" aria-pressed="true">EN</button><button type="button" id="l-pl" lang="pl" aria-label="Polski" aria-pressed="false">PL</button></div>
+</nav>
+<div class="hero in">
+<div>
+<h1 data-t="h1">Press F8. Your last minute is saved.</h1>
+<p data-t="lead">OutSave runs in the background while you play and remembers what just happened. One key turns it into a clip, from 15 seconds to 20 minutes long.</p>
+<div class="get"><a class="btn" href="https://github.com/Spindeel-dev/OutSave/releases/latest/download/OutSave-Setup.exe" data-t="get">Download for Windows</a>
+<a href="https://github.com/Spindeel-dev/OutSave/releases/latest/download/OutSave-portable.zip" data-t="port">Portable version</a></div>
+<p class="small" data-t="free">Free and open source. Windows 10 (1803 or newer) and 11.</p>
+</div>
+<div class="screen"><img src="img/library-en.webp" data-img="library" width="1800" height="1035" alt="OutSave's library with six clips from different games"></div>
+</div>
+</header>
+
+<style>
+.app{color:var(--paper);padding-block:clamp(56px,7vw,96px)}
+.app h2{max-width:20ch}.app .say{color:var(--soft);margin-top:14px}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:clamp(28px,4vw,48px)}
+.two h3{margin-top:18px}.two p{color:var(--soft)}
+.note{font-size:14px;color:var(--soft);margin-top:26px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="app"><div class="in">
+<h2 data-t="appH">Every clip in one place, sorted by game</h2>
+<p class="say" data-t="appP">Clips are ordinary MP4 files on your own drive. Search them, star the good ones, or select a whole evening and delete it at once. Deleted clips wait 30 days in the trash.</p>
+<div class="two">
+<div><div class="shot"><img src="img/editor-en.webp" data-img="editor" width="1500" height="950" loading="lazy" alt="The editor with a timeline and separate game, microphone and Discord sound"></div>
+<h3 data-t="edH">Cut it without another program</h3><p data-t="edP">Trim, split, change the speed or make it vertical for your phone. Game, microphone and Discord have their own tracks, so you can turn your friends down and keep the shot.</p></div>
+<div><div class="shot"><img src="img/montage-en.webp" data-img="montage" width="1500" height="950" loading="lazy" alt="The montage view with three clips, a transition and music"></div>
+<h3 data-t="moH">Join the best ones into a movie</h3><p data-t="moP">Pick the part you want from each clip, add transitions and your own music, and export one file.</p></div>
+</div>
+<p class="note" data-t="sample">The clips in these pictures are examples.</p>
+</div></section>
+
+<style>
+.feat{background:var(--paper);padding-block:clamp(56px,7vw,96px)}
+.feat .lay{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,4vw,64px)}
+.feat dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(24px,4vw,56px);margin:0}
+dt{font-weight:700;font-size:19px;line-height:1.35}dd{margin:5px 0 0;color:#3E4853}
+.light{margin-top:22px}.light+.light{margin-top:14px}
+@media(max-width:900px){.feat .lay{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.feat dl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="feat" id="features"><div class="in lay">
+<div><h2 data-t="ftH">Made to stay out of your way</h2>
+<p class="light" data-t="ft1">Recording runs on your graphics card's own video encoder (NVIDIA, AMD or Intel), so the picture never has to travel through your processor and memory uncompressed.</p>
+<p class="light" data-t="ft2">Nothing is added to the game's code. The installer is about 5 MB, and a minute of 1080p at 60 FPS takes about 120 MB.</p></div>
+<dl>
+<div><dt data-t="a1">CS2 rounds save themselves</dt><dd data-t="a2">Get two kills, an ace, or whatever you choose, and the round becomes a clip without pressing anything.</dd></div>
+<div><dt data-t="b1">Straight to your Discord server</dt><dd data-t="b2">Pick a channel and press Send. A clip that is too big gets a smaller copy first.</dd></div>
+<div><dt data-t="c1">Different settings for each game</dt><dd data-t="c2">30 seconds at 120 FPS for CS2, 10 minutes for Minecraft. OutSave switches when the game starts.</dd></div>
+<div><dt data-t="d1">Long recordings too</dt><dd data-t="d2">F9 starts and F10 stops a recording of any length.</dd></div>
+<div><dt data-t="e1">Sharper picture, same file size</dt><dd data-t="e2">HEVC and AV1, if your graphics card can record them. HDR games get normal colors that look right everywhere.</dd></div>
+<div><dt data-t="f1">Stream Deck and Discord profile</dt><dd data-t="f2">Eight buttons for your Stream Deck, and a status on your profile that shows what you are recording.</dd></div>
+<div><dt data-t="g1">Updates itself</dt><dd data-t="g2">New versions install when you aren't playing. You can turn that off.</dd></div>
+<div><dt data-t="h1x">No account, no ads, no tracking</dt><dd><span data-t="h2x">Your clips never leave your PC unless you send them.</span> <a href="https://github.com/Spindeel-dev/OutSave/blob/main/PRIVACY.md" data-t="priv">Privacy policy</a></dd></div>
+</dl>
+</div></section>
+
+<style>
+.fm{color:var(--paper);padding-block:clamp(56px,7vw,96px)}
+.fm .lay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);align-items:start}
+.fm p{color:var(--soft);margin-top:16px}.fm ol{margin:24px 0 0;padding-left:1.3em}.fm li{padding-left:6px;margin-bottom:12px}.fm li::marker{color:var(--mint);font-weight:700}
+code{font:15px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.fm li code{color:var(--mint)}
+.code{background:#161A21;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.code header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 8px 8px 20px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.code button{min-height:44px;padding:0 18px;border:1px solid #46505C;border-radius:8px;background:none;font-weight:700;font-size:15px;cursor:pointer}.code button:hover{background:#242A33}
+pre{margin:0;padding:20px;overflow-x:auto}pre i{font-style:normal;color:#8F9BA7}
+.fm a{color:var(--mint);font-weight:700}
+@media(max-width:860px){.fm .lay{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="fm" id="fivem"><div class="in lay">
+<div><h2 data-t="fmH">Run a FiveM server? Let it save the clip</h2>
+<p data-t="fmP">Add one free resource and your players get a clip when something happens: a kill, a robbery, a police chase. The server only says when. The clip stays on the player's PC.</p>
+<ol><li data-t="fm1">Copy the <code>outsave</code> folder into your server's <code>resources</code>.</li>
+<li data-t="fm2">Add <code>ensure outsave</code> to <code>server.cfg</code> and restart.</li>
+<li data-t="fm3">Players turn on <b>Settings &gt; Integrations &gt; FiveM</b> in OutSave once. They can check it with <code>/outsave</code> in the chat.</li></ol>
+<p data-t="fmK">Kills work right away. Players without OutSave notice nothing.</p>
+<p><a href="https://github.com/Spindeel-dev/OutSave/tree/main/packaging/fivem/outsave" data-t="fmG">Get the resource on GitHub</a></p></div>
+<div class="code"><header><span data-t="fmC">From your own scripts</span><button type="button" id="copy" data-t="copy">Copy</button></header>
+<pre tabindex="0"><code id="lua"><i>-- server</i>
+exports.outsave:clip(source, 'Bank robbery')
+
+<i>-- client</i>
+exports.outsave:clip('Police chase')
+
+<i>-- client, record 8 more seconds first</i>
+exports.outsave:clip('Crash', 8)</code></pre></div>
+</div></section>
+
+<style>
+.ins{background:var(--paper);padding-block:clamp(56px,7vw,96px)}
+.ins .lay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(36px,5vw,72px);align-items:start}
+.ins ol{margin:24px 0 0;padding-left:1.3em}.ins li{padding-left:6px;margin-bottom:14px}.ins li::marker{font-weight:700}
+.warn{background:#1B5FC1;color:#fff;border-radius:12px;padding:24px 26px;margin-top:26px}.warn p+p{margin-top:12px}
+.warn b.k{display:inline-block;border:2px solid #fff;padding:0 9px;border-radius:3px}
+details{border-top:2px solid var(--ink)}details:last-of-type{border-bottom:2px solid var(--ink)}
+summary{font-weight:700;font-size:18px;padding:15px 34px 15px 0;cursor:pointer;list-style:none;position:relative}summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:6px;top:22px;width:10px;height:10px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}details[open] summary::after{transform:rotate(225deg);top:27px}
+details p{padding-bottom:18px;color:#3E4853}.faq{margin-top:24px}
+@media(max-width:860px){.ins .lay{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="ins" id="install"><div class="in lay">
+<div><h2 data-t="inH">Ready in two minutes</h2>
+<ol><li data-t="in1">Download and open <b>OutSave-Setup.exe</b>. It doesn't ask for administrator rights.</li>
+<li data-t="in2">In <b>Settings &gt; General</b> press <b>Run test</b>. After 8 seconds you see whether your PC records well.</li>
+<li data-t="in3">Start a game and press <b>F8</b> after something good.</li></ol>
+<div class="warn"><h3 data-t="wH">Windows shows a blue warning?</h3>
+<p data-t="w1">OutSave is new and isn't signed with a paid certificate yet, so Windows doesn't know it. Click <b class="k">More info</b> and then <b class="k">Run anyway</b>.</p>
+<p data-t="w2">Only do this with a file from this page or from our GitHub. Every release lists checksums in <a href="https://github.com/Spindeel-dev/OutSave/releases/latest">SHA256SUMS.txt</a>, so you can compare your file, and the whole source code is public.</p></div></div>
+<div><h2 data-t="qH">Questions</h2><div class="faq">
+<details><summary data-t="q1">Can I get banned for using it?</summary><p data-t="r1">OutSave records the screen and doesn't add anything to the game's code or change its memory. For CS2 it uses the data feed Valve made for this. We can't speak for every anti-cheat, so if a game forbids recording software, follow its rules.</p></details>
+<details><summary data-t="q2">Will I lose FPS?</summary><p data-t="r2">Recording always costs a little, but the work goes to a separate part of the graphics card. If you notice it, lower the frame rate or resolution for that game in the settings.</p></details>
+<details><summary data-t="q3">Which games work?</summary><p data-t="r3">OutSave records the whole monitor, so it isn't limited to a list. It knows many games by name, and you can add your own.</p></details>
+<details><summary data-t="q4">I have ReClip. What now?</summary><p data-t="r4">OutSave is the new name for ReClip. Install OutSave once and your clips and settings stay where they are. From then on it updates itself.</p></details>
+<details><summary data-t="q5">Which languages does it speak?</summary><p data-t="r5">English, Polish, Swedish, German and Spanish.</p></details>
+<details><summary data-t="q6">How do I remove it?</summary><p data-t="r6">Open Windows Settings, go to Apps and uninstall OutSave. Your clips stay.</p></details>
+<details><summary data-t="q7">Something doesn't work</summary><p><span data-t="r7">Describe it on GitHub, with your graphics card and the game.</span> <a href="https://github.com/Spindeel-dev/OutSave/issues" data-t="r7a">Report a problem</a></p></details>
+</div></div>
+</div></section>
+
+<style>
+.end{background:var(--mint);padding-block:clamp(48px,6vw,80px) 30px}
+.end .big{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:26px}
+.end h2{max-width:17ch}
+.foot{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:clamp(36px,5vw,64px);padding-top:16px;border-top:2px solid var(--ink);font-size:15px}.foot a{padding:8px 0;font-weight:700}
+.legal{font-size:14px;margin-top:10px;max-width:90ch}
+</style>
+<footer class="end"><div class="in">
+<div class="big"><h2 data-t="eH">Don't lose the next good one</h2><a class="btn" href="https://github.com/Spindeel-dev/OutSave/releases/latest/download/OutSave-Setup.exe" data-t="get">Download for Windows</a></div>
+<div class="foot"><a href="https://github.com/Spindeel-dev/OutSave" data-t="src">Source code</a><a href="https://github.com/Spindeel-dev/OutSave/releases" data-t="rel">All versions</a><a href="https://github.com/Spindeel-dev/OutSave/blob/main/PRIVACY.md" data-t="priv">Privacy policy</a><a href="https://github.com/Spindeel-dev/OutSave/issues" data-t="r7a">Report a problem</a></div>
+<p class="legal" data-t="legal">OutSave is free software under the GPL-3.0 license. Game and company names belong to their owners, who have nothing to do with OutSave.</p>
+</div></footer>
+
+<script src="site.js"></script>
+</body>
+</html>
