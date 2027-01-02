@@ -41,8 +41,9 @@ Intel Arc or newer). To show them, Windows may need a free or paid video extensi
 All of them are in **Settings > Integrations**.
 
 - **Discord profile** shows OutSave, the game, the time and a download button on your profile while recording. Off until you turn it on.
+  Discord shows one "Playing" status at a time, so OutSave takes the place of the game's own status.
   The name and icon come from the OutSave app at https://discord.com/developers/applications (its ID is `APP_ID` in `src/discord.rs`,
-  the icon is `assets/discord-logo.png`). If you publish a changed version of OutSave, create your own app and use its ID.
+  the icon is loaded from `assets/discord-logo.png` in this repository). If you publish a changed version of OutSave, create your own app and use its ID.
 - **Discord channels** sends a clip to your server from the **Share** window. Add the channel's webhook address once.
   Clips too big for the server are made smaller first.
 - **FiveM** lets the server you play on save clips, for example after a kill or a robbery. Off until you turn it on.

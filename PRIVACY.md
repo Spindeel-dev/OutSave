@@ -1,6 +1,6 @@
 # OutSave privacy policy
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 
 OutSave records your screen, game sound and, if you turn it on, your microphone and Discord.
 **Your recordings stay on your PC. OutSave has no accounts, ads or analytics. It goes online only to look for updates, which you can turn off, and to send a clip to your Discord channel when you press Send.**
@@ -27,8 +27,8 @@ The Microsoft Store version is updated by the Store and never does this.
 ## Discord profile (off by default)
 
 If you turn on **Settings > Integrations > Discord profile**, OutSave tells the Discord app on your PC, while it is recording:
-that OutSave is running, the length of the replay buffer or that the screen is being recorded, when you started, and the game's name
-(you can turn the name off). It also adds a button that opens OutSave's download page, which you can turn off too. Discord shows this to people who can see your profile, under
+that OutSave is running or that the screen is being recorded, when you started, and the game's name and icon
+(you can turn both off). Discord loads the icons from its own server and from OutSave's GitHub page. It also adds a button that opens OutSave's download page, which you can turn off too. Discord shows this to people who can see your profile, under
 [Discord's privacy policy](https://discord.com/privacy). Turn it off and the status disappears. The profile never includes clips.
 
 ## Discord channels (only when you press Send)

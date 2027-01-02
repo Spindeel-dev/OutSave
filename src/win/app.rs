@@ -2,7 +2,7 @@
 use crate::i18n::{self, t, tf};
 use super::{audio::Controls, capture::Target, config_path, engine::{self, Engine}, local_time, log, log_path, now, shell::{self, clips_folder}, wide};
 use super::{discord::Presence, overlay::{Overlay, Place}};
-use crate::discord::Activity;
+use crate::discord::{self, Activity};
 use crate::{cs2, fivem::{self, Ask}};
 use crate::update::{self as upd, Release};
 use crate::toast::{Mark, Toast, GREY, RED};
@@ -757,17 +757,19 @@ impl App {
             _ if id.is_empty() => None,
             (Some(r), _) if r.pause_from.is_some() => Some(t("Screen recording paused").to_string()),
             (Some(_), _) => Some(t("Recording the screen").to_string()),
-            (None, Some(_)) => Some(tf("Replay buffer: {0}", &[self.live.length_text()])),
+            (None, Some(_)) => Some(t("Clipping with OutSave").to_string()),
             _ => None,
         };
-        let details = self.game.as_ref().filter(|_| self.cfg.profil_gra).map_or(String::new(), |g| g.name.clone());
+        let game = self.game.as_ref().filter(|_| self.cfg.profil_gra);
+        let details = game.map_or(String::new(), |g| g.name.clone());
+        let icon = game.and_then(|g| discord::game_icon(&g.key));
         let activity = state.map(|state| {
             // Czas liczy się od początku gry albo nagrania ekranu, a nie od każdej zmiany opisu.
             let key = format!("{}|{}", self.game.as_ref().map_or("", |g| &g.name), self.rec.is_some());
             if self.session.0 != key {
                 self.session = (key, store::unix(std::time::SystemTime::now()));
             }
-            Activity { details, state, start: self.session.1, link: self.cfg.profil_link }
+            Activity { details, state, icon, start: self.session.1, link: self.cfg.profil_link }
         });
         if activity.is_none() {
             self.session.0.clear();

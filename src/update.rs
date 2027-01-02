@@ -17,8 +17,7 @@ pub const DOWNLOADS: &str = match option_env!("OUTSAVE_DOWNLOADS") {
     None => "https://github.com/Spindeel-dev/OutSave/releases/download/",
 };
 const OLD_DOWNLOADS: &str = "https://github.com/Spindeel-dev/ReClip/releases/download/";
-/// Stary adres działa przed zmianą nazwy repozytorium i po niej, bo GitHub przekierowuje.
-pub const PAGE: &str = "https://github.com/Spindeel-dev/ReClip/releases/latest";
+pub const PAGE: &str = "https://github.com/Spindeel-dev/OutSave/releases/latest";
 const FILE: &str = "OutSave-Setup.exe";
 pub const MAX_SIZE: u64 = 200 << 20;
 

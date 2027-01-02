@@ -10,6 +10,30 @@ pub const APP_ID: &str = "1587952968509038705";
 /// Najwyżej 31 bajtów. Po angielsku, bo czytają go inni.
 const BUTTON: &str = "Download OutSave";
 
+/// Nazwa idzie w statusie, bo Discord długo pamięta starą nazwę aplikacji.
+const NAME: &str = "OutSave";
+/// Obrazek z repozytorium, więc w panelu Discorda nie trzeba nic wgrywać.
+const LOGO: &str = "https://raw.githubusercontent.com/Spindeel-dev/OutSave/main/assets/discord-logo.png";
+
+/// Ikona gry, którą sam Discord pokazuje przy jej nazwie. `None` = gry nie ma na liście.
+pub fn game_icon(id: &str) -> Option<String> {
+    let (app, icon) = match id {
+        "fivem" => ("382624125287399424", "ee9ccf992e703bef1b57463b70618148"),
+        "gta5" => ("1402418714716143646", "b77111108195cd5e4dd2011dd39bf67d"),
+        "cs2" => ("1158877933042143272", "558f5a26ecb3b17c3dea3d15c1df537a"),
+        "minecraft" => ("1402418491272986635", "166fbad351ecdd02d11a3b464748f66b"),
+        "roblox" => ("363445589247131668", "f2b60e350a2097289b3b0b877495e55f"),
+        "theforest" => ("363409179668512788", "d757f03369c68943d76d6252f47a4813"),
+        "sonsoftheforest" => ("1080279445153263686", "48269894766fd44d9a144f8f7541cce0"),
+        "valorant" => ("700136079562375258", "e55fc8259df1548328f977d302779ab7"),
+        "fortnite" => ("1402418703554842694", "c1864b38910c209afd5bf6423b672022"),
+        "lol" => ("1402418696126992445", "bbf8d5494cfb622e452facb7941b2ead"),
+        "rust" => ("1402418594532298837", "9ab7e18473429b016307b867e6c924a4"),
+        _ => return None,
+    };
+    Some(format!("https://cdn.discordapp.com/app-icons/{app}/{icon}.png?size=512"))
+}
+
 /// Stan połączenia dla okna ustawień.
 pub const OFF: u32 = 0;
 pub const SEARCHING: u32 = 1;
@@ -27,6 +51,8 @@ pub struct Activity {
     /// Pierwszy wiersz, np. gra. Pusty = bez niego.
     pub details: String,
     pub state: String,
+    /// Adres ikony gry. Pusty = duże logo OutSave.
+    pub icon: Option<String>,
     /// Początek licznika czasu, sekundy od 1970.
     pub start: u64,
     /// Przycisk do strony pobierania. Widzą go inni, właściciel profilu nie.
@@ -89,9 +115,16 @@ pub fn hello(io: &mut (impl Read + Write), id: &str) -> Result<bool> {
 /// Ustawia status; `None` go usuwa.
 pub fn show(io: &mut (impl Read + Write), a: Option<&Activity>, n: u64) -> Result<()> {
     let activity = a.map(|a| {
+        let assets = match &a.icon {
+            Some(i) => json!({"large_image": i, "large_text": line(&a.details).unwrap_or(NAME.into()), "small_image": LOGO, "small_text": NAME}),
+            None => json!({"large_image": LOGO, "large_text": NAME}),
+        };
         let mut v = json!({
+            "name": NAME,
             "timestamps": {"start": a.start * 1000},
-            "assets": {"large_image": "logo", "large_text": "OutSave"},
+            // Discord pokazuje jeden status "w grze". Przy kilku wygrywa ten z nowszą datą, a brak daty liczy się jako najstarszy.
+            "created_at": a.start * 1000,
+            "assets": assets,
             "instance": false,
         });
         for (k, s) in [("details", &a.details), ("state", &a.state)] {
@@ -147,14 +180,21 @@ mod tests {
         assert!(!hello(&mut pipe(&[(CLOSE, json!({"code": 4000, "message": "Invalid Client ID"}))]), "1").unwrap());
 
         let mut p = pipe(&[(FRAME, json!({"evt": null}))]);
-        let a = Activity { details: "Ż\"".repeat(100), state: "x".into(), start: 5, link: true };
+        let a = Activity { details: "Ż\"".repeat(100), state: "x".into(), icon: game_icon("fivem"), start: 5, link: true };
         show(&mut p, Some(&a), 1).unwrap();
         assert_eq!(u32::from_le_bytes(p.1[4..8].try_into().unwrap()) as usize, p.1.len() - 8, "długość w bajtach");
         let v: Value = serde_json::from_slice(&p.1[8..]).unwrap();
         let a = &v["args"]["activity"];
         assert_eq!(a["details"].as_str().unwrap().chars().count(), 128);
         assert!(a["state"].is_null(), "jeden znak Discord by odrzucił");
-        assert_eq!(a["timestamps"]["start"], 5000);
+        assert_eq!((&a["timestamps"]["start"], &a["created_at"], &a["name"]), (&json!(5000), &json!(5000), &json!("OutSave")));
+        assert!(a["assets"]["large_image"].as_str().unwrap().contains("382624125287399424") && a["assets"]["small_image"] == LOGO);
+        assert!(crate::games::GAMES.iter().all(|g| game_icon(g.id).is_some()), "każda gra z listy ma ikonę");
+        let mut p = pipe(&[(FRAME, json!({"evt": null}))]);
+        show(&mut p, Some(&Activity { details: String::new(), state: "ok".into(), icon: None, start: 5, link: false }), 1).unwrap();
+        let v: Value = serde_json::from_slice(&p.1[8..]).unwrap();
+        let b = &v["args"]["activity"];
+        assert!(b["assets"]["large_image"] == LOGO && b["assets"]["small_image"].is_null() && b["buttons"].is_null() && b["details"].is_null());
         assert!(BUTTON.len() <= 31 && a["buttons"][0]["label"] == BUTTON && a["buttons"][0]["url"].as_str().unwrap().starts_with("https://github.com/"));
         assert!(show(&mut pipe(&[(FRAME, json!({"evt": "ERROR", "data": {"code": 4002}}))]), None, 2).is_err());
         assert!(APP_ID.is_empty() || valid_id(APP_ID));
