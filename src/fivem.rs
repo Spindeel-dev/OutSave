@@ -15,11 +15,9 @@ use std::{
 /// Ten sam numer jest w `packaging/fivem/outsave/html/index.html`.
 pub const PORT: u16 = 47650;
 
-/// Stan dla okna ustawień.
 pub const OFF: u32 = 0;
 pub const READY: u32 = 1;
 pub const BUSY: u32 = 2;
-/// Serwer już się odezwał.
 pub const HEARD: u32 = 3;
 
 /// Najmniejszy odstęp między klipami i najwięcej klipów na godzinę, żeby serwer nie zapchał dysku.
@@ -28,14 +26,11 @@ pub const PER_HOUR: usize = 40;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Ask {
-    /// Czy OutSave działa i nagrywa.
     Ping,
     Clip { reason: String, delay: u32 },
-    /// Stan gry prosto z CS2.
     Cs2(Vec<u8>),
 }
 
-/// `Err` to krótki powód odmowy dla autora serwera.
 pub type Answer = Result<(), &'static str>;
 
 /// Nazwa bez kropki: "https://cfx-nui-x.example.com" mogłaby być zwykłą stroną.
@@ -166,11 +161,9 @@ impl Drop for Server {
     }
 }
 
-/// Zbiera prośby: kilka zdarzeń pod rząd daje jeden klip, a zbyt częste czekają na odstęp.
 #[derive(Default)]
 pub struct Queue {
     next: Option<Wait>,
-    /// Czasy zapisanych klipów z ostatniej godziny, w sekundach.
     done: Vec<i64>,
 }
 struct Wait {
@@ -199,7 +192,6 @@ impl Queue {
     pub fn waiting(&self) -> bool {
         self.next.is_some()
     }
-    /// Powód klipu, który trzeba teraz zapisać.
     pub fn due(&mut self, now: i64) -> Option<String> {
         let w = self.next.take_if(|w| now >= w.at)?;
         self.done.push(now);
@@ -262,10 +254,8 @@ mod tests {
         q.add(100, "Kill".into(), 4).unwrap();
         q.add(103, "Double kill".into(), 4).unwrap();
         assert_eq!((q.due(106), q.due(107)), (None, Some("Double kill".into())));
-        // Za wcześnie na następny: poczeka do odstępu, ale nie przepadnie.
         q.add(110, "Death".into(), 0).unwrap();
         assert_eq!((q.due(121), q.due(122)), (None, Some("Death".into())));
-        // Ciągłe prośby nie odkładają zapisu bez końca.
         for t in 200..260 {
             q.add(t, String::new(), 10).unwrap();
             if let Some(r) = q.due(t) {
@@ -280,7 +270,6 @@ mod tests {
         assert!(q.add(5000, "a".into(), 0).is_ok());
     }
 
-    /// Strona zasobu i program muszą używać tego samego portu.
     #[test]
     fn same_port() {
         assert!(std::fs::read_to_string("packaging/fivem/outsave/html/index.html").unwrap().contains(&format!("127.0.0.1:{PORT}/")));

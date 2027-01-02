@@ -1,4 +1,3 @@
-//! Kosz: przywracanie i trwałe usuwanie.
 use super::{clock, library::{tag, Library}, size_text, status, style::*, widgets::*};
 use crate::i18n::{self, t, tf};
 use crate::{mp4, store::{self, Trashed}};
@@ -17,7 +16,6 @@ pub struct Trash {
     items: Vec<Item>,
     at: Option<Instant>,
     picked: BTreeSet<PathBuf>,
-    /// Pliki czekające na potwierdzenie trwałego usunięcia.
     erasing: Vec<PathBuf>,
 }
 
@@ -79,7 +77,6 @@ impl Trash {
         ui.painter().text(pos2(r.left() + 29.0, r.center().y), Align2::CENTER_CENTER, icon::CLOCK, body(24.0), TEXT);
         ui.painter().text(pos2(r.left() + 54.0, r.center().y), Align2::LEFT_CENTER, t("Files are permanently deleted after 30 days."), body(14.5), TEXT);
 
-        // W wąskim oknie przywracanie to sama ikona, a miejsce dostaje nazwa.
         let slim = full < 960.0;
         let cols = if slim { [full - 336.0, full - 236.0, full - 116.0] } else { [full - 480.0, full - 350.0, full - 212.0] };
         let (h, _) = ui.allocate_exact_size(vec2(full, 44.0), Sense::hover());
@@ -109,7 +106,6 @@ impl Trash {
                 let pic = Rect::from_min_size(pos2(rect.left() + 56.0, y - 41.0), vec2(162.0, 82.0));
                 ui.painter().rect_filled(pic, 8.0, control());
                 if let Some(t) = lib.thumb(&x.path) {
-                    // Karta jest niższa niż 16:9, więc przycinamy górę i dół.
                     let cut = (1.0 - 82.0 / (162.0 * 9.0 / 16.0)) / 2.0;
                     egui::Image::new(&t).uv(Rect::from_min_max(pos2(0.0, cut), pos2(1.0, 1.0 - cut))).corner_radius(8.0).fit_to_exact_size(pic.size()).paint_at(ui, pic);
                 }

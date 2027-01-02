@@ -29,7 +29,6 @@ use windows::{
     },
 };
 
-/// Zegar QPC w jednostkach 100 ns, wspólny dla obrazu i dźwięku.
 pub fn now() -> i64 {
     static FREQ: OnceLock<i64> = OnceLock::new();
     let mut c = 0;
@@ -49,7 +48,6 @@ pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-/// Zdarzenie systemowe zamykane razem z ostatnim właścicielem.
 pub struct Event(HANDLE);
 unsafe impl Send for Event {}
 unsafe impl Sync for Event {}
@@ -86,7 +84,6 @@ pub fn named(base: PathBuf) -> PathBuf {
     let old = base.join("Reclip");
     if old.is_dir() { old } else { base.join("OutSave") }
 }
-/// Plik naszego programu, także sprzed zmiany nazwy.
 pub fn ours(exe: &str) -> bool {
     let e = exe.to_lowercase();
     e.starts_with("outsave") || e.starts_with("reclip")
@@ -130,7 +127,6 @@ pub fn log(s: &str) {
     }
 }
 
-/// Czas procesora zużyty przez ten proces (100 ns).
 pub fn cpu_time() -> i64 {
     let mut t = [FILETIME::default(); 4];
     let [a, b, k, u] = &mut t;

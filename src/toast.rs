@@ -3,9 +3,7 @@
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use std::sync::OnceLock;
 
-/// Odstęp na cień wokół panelu, w jednostkach projektu (piksele przy ekranie 1080p).
 pub const SHADOW: f32 = 14.0;
-/// Odstęp panelu od krawędzi ekranu.
 pub const EDGE: (f32, f32) = (20.0, 27.0);
 /// Powiadomienie to projekt pomniejszony tyle razy; wymiary niżej są z projektu.
 const SIZE: f32 = 0.65;
@@ -24,24 +22,20 @@ pub const GREY: Rgb = [156, 161, 173];
 
 pub type Rgb = [u8; 3];
 
-/// Znak po prawej stronie.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mark {
     Done,
     Fail,
-    /// Znak z czcionki ikon.
     Icon(&'static str),
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Toast {
     pub title: String,
-    /// Pusty = sam tytuł.
     pub sub: String,
     pub mark: Mark,
 }
 
-/// Obraz RGBA z kolorem pomnożonym przez przezroczystość.
 #[derive(Clone)]
 pub struct Image {
     pub w: usize,
@@ -67,7 +61,6 @@ fn fonts() -> &'static Fonts {
     })
 }
 
-/// Znak OutSave jako sama przezroczystość.
 fn logo() -> &'static (usize, usize, Vec<f32>) {
     static L: OnceLock<(usize, usize, Vec<f32>)> = OnceLock::new();
     L.get_or_init(|| {
@@ -81,7 +74,6 @@ fn text_width(f: &FontRef, size: f32, s: &str) -> f32 {
     s.chars().map(|c| f.h_advance(f.glyph_id(c))).sum()
 }
 
-/// Odległość od zaokrąglonego prostokąta; ujemna w środku.
 fn round_box(x: f32, y: f32, r: [f32; 4], radius: f32) -> f32 {
     let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let (dx, dy) = ((x - cx).abs() - (r[2] - r[0]) / 2.0 + radius, (y - cy).abs() - (r[3] - r[1]) / 2.0 + radius);
@@ -110,7 +102,6 @@ impl Image {
         }
     }
 
-    /// Wypełnia kształt opisany odległością (w jednostkach projektu) w obszarze `r`.
     fn shape(&mut self, r: [f32; 4], c: Rgb, alpha: f32, d: impl Fn(f32, f32) -> f32) {
         let s = self.scale;
         let lo = |v: f32| (v * s - 1.0).floor().max(0.0) as usize;
@@ -138,7 +129,6 @@ impl Image {
         self.shape(i, PANEL, 1.0, |x, y| round_box(x, y, i, radius - 1.8));
     }
 
-    /// Tekst od `x`, z linią bazową na `y`. Za długi jest skracany wielokropkiem.
     fn text(&mut self, f: &FontRef, size: f32, x: f32, y: f32, room: f32, s: &str, c: Rgb) {
         let mut t = s.to_string();
         while text_width(f, size, &t) > room && t.chars().count() > 1 {
@@ -165,15 +155,13 @@ impl Image {
         }
     }
 
-    /// Znak OutSave o wysokości `h`, wyśrodkowany w (cx, cy).
     fn logo(&mut self, cx: f32, cy: f32, h: f32, c: Rgb) {
         let (lw, lh, a) = logo();
-        let k = *lh as f32 / (h * self.scale); // piksele znaku na piksel ekranu
+        let k = *lh as f32 / (h * self.scale);
         let (w, hh) = ((*lw as f32 / k).ceil() as usize, (h * self.scale).ceil() as usize);
         let (x0, y0) = ((cx * self.scale - w as f32 / 2.0).round() as usize, (cy * self.scale - hh as f32 / 2.0).round() as usize);
         for y in 0..hh {
             for x in 0..w {
-                // Średnia z całego pola, żeby zmniejszony znak był gładki.
                 let (ax, bx) = ((x as f32 * k) as usize, (((x + 1) as f32 * k).ceil() as usize).min(*lw));
                 let (ay, by) = ((y as f32 * k) as usize, (((y + 1) as f32 * k).ceil() as usize).min(*lh));
                 let (mut sum, mut n) = (0.0, 0);
@@ -188,7 +176,6 @@ impl Image {
         }
     }
 
-    /// Gotowa klatka powiadomienia: `part` paska jeszcze zostało (0-1).
     pub fn with_bar(&self, part: f32, accent: Rgb) -> Image {
         let mut o = self.clone();
         let (w, h) = (self.w as f32 / self.scale - SHADOW, self.h as f32 / self.scale - SHADOW);
@@ -203,14 +190,12 @@ impl Image {
         o
     }
 
-    /// Kolejność bajtów, której oczekuje Windows.
     pub fn bgra(mut self) -> Vec<u8> {
         self.px.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
         self.px
     }
 }
 
-/// Powiadomienie bez paska czasu; `scale` = wysokość ekranu / 1080.
 pub fn toast(t: &Toast, accent: Rgb, scale: f32) -> Image {
     let f = fonts();
     let scale = scale * SIZE;
@@ -252,7 +237,6 @@ pub fn toast(t: &Toast, accent: Rgb, scale: f32) -> Image {
     i
 }
 
-/// Stały mały stan w rogu: kropka i krótki tekst.
 pub fn chip(dot: Rgb, text: &str, scale: f32) -> Image {
     let f = fonts();
     let w = text_width(&f.bold, 19.5, text) + 52.0;
@@ -278,12 +262,10 @@ mod tests {
         assert!(make(&"bardzo długi tytuł ".repeat(10), "").w <= 829);
         let at = |i: &Image, x: usize, y: usize| i.px[(y * i.w + x) * 4..][..4].to_vec();
         assert_eq!(at(&a, 0, 0)[3], 0, "róg jest przezroczysty");
-        // Pasek kończy się tam, gdzie powinien, i nie wychodzi poza zaokrąglenie.
         let b = a.with_bar(0.5, [0, 244, 208]);
         assert_eq!(at(&b, 200, 127), [0, 244, 208, 255]);
         assert_eq!(at(&b, 400, 127), [38, 45, 52, 255]);
         assert_ne!(at(&b, 15, 130), [0, 244, 208, 255]);
-        // Kolor pomnożony nigdy nie przekracza przezroczystości.
         assert!(b.px.chunks_exact(4).all(|p| p[..3].iter().all(|c| *c <= p[3])));
         assert_eq!(toast(&Toast { title: "x".into(), sub: String::new(), mark: Mark::Fail }, RED, 2.0 / SIZE).w, 1116);
     }

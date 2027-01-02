@@ -1,4 +1,3 @@
-//! Stan nagrywarki w górnym pasku i okienko ze szczegółami.
 use super::{clock, size_text, style::*, sys, widgets::*, State, Window};
 use crate::i18n::{dec, t, tf};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Layout, RichText, Sense, Ui};
@@ -16,7 +15,6 @@ pub struct Live {
 }
 
 impl Live {
-    /// Liczby co sekundę, poziomy dźwięku przy każdym odświeżeniu.
     pub fn update(&mut self, recording: bool) {
         let Some(t) = sys::telemetry().filter(|_| recording) else {
             *self = Live::default();
@@ -42,7 +40,6 @@ impl Live {
     }
 }
 
-/// Trwające nagranie ekranu: (sekundy, czy wstrzymane).
 pub fn recording() -> Option<(u32, bool)> {
     let x = sys::telemetry()?;
     let r = x.rec.load(Relaxed);
@@ -151,7 +148,6 @@ impl Window {
     }
 }
 
-/// Miernik z segmentów, od -60 dB do 0 dB.
 pub fn meter(ui: &mut Ui, w: f32, level: f32) {
     const N: usize = 19;
     let db = 20.0 * level.max(1e-6).log10();

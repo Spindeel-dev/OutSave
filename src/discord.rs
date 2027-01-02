@@ -1,5 +1,3 @@
-//! Status na profilu Discorda: treść i ramki protokołu. Rozmowa idzie tylko z programem
-//! Discord na tym samym komputerze (`win::discord`); dalej wysyła ją już sam Discord.
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -12,10 +10,8 @@ const BUTTON: &str = "Download OutSave";
 
 /// Nazwa idzie w statusie, bo Discord długo pamięta starą nazwę aplikacji.
 const NAME: &str = "OutSave";
-/// Obrazek z repozytorium, więc w panelu Discorda nie trzeba nic wgrywać.
 const LOGO: &str = "https://raw.githubusercontent.com/Spindeel-dev/OutSave/main/assets/discord-logo.png";
 
-/// Ikona gry, którą sam Discord pokazuje przy jej nazwie. `None` = gry nie ma na liście.
 pub fn game_icon(id: &str) -> Option<String> {
     let (app, icon) = match id {
         "fivem" => ("382624125287399424", "ee9ccf992e703bef1b57463b70618148"),
@@ -34,7 +30,6 @@ pub fn game_icon(id: &str) -> Option<String> {
     Some(format!("https://cdn.discordapp.com/app-icons/{app}/{icon}.png?size=512"))
 }
 
-/// Stan połączenia dla okna ustawień.
 pub const OFF: u32 = 0;
 pub const SEARCHING: u32 = 1;
 pub const CONNECTED: u32 = 2;
@@ -48,14 +43,10 @@ const PONG: u32 = 4;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Activity {
-    /// Pierwszy wiersz, np. gra. Pusty = bez niego.
     pub details: String,
     pub state: String,
-    /// Adres ikony gry. Pusty = duże logo OutSave.
     pub icon: Option<String>,
-    /// Początek licznika czasu, sekundy od 1970.
     pub start: u64,
-    /// Przycisk do strony pobierania. Widzą go inni, właściciel profilu nie.
     pub link: bool,
 }
 
@@ -75,12 +66,10 @@ fn send(io: &mut impl Write, op: u32, v: &Value) -> Result<()> {
     b.extend_from_slice(&op.to_le_bytes());
     b.extend_from_slice(&(text.len() as u32).to_le_bytes());
     b.extend_from_slice(text.as_bytes());
-    // Jednym zapisem: ramka nie może przyjść w kawałkach.
     io.write_all(&b)?;
     Ok(())
 }
 
-/// Czeka na odpowiedź, po drodze odpowiadając na sprawdzanie połączenia.
 fn answer(io: &mut (impl Read + Write)) -> Result<Value> {
     loop {
         let mut h = [0; 8];
@@ -112,7 +101,6 @@ pub fn hello(io: &mut (impl Read + Write), id: &str) -> Result<bool> {
     }
 }
 
-/// Ustawia status; `None` go usuwa.
 pub fn show(io: &mut (impl Read + Write), a: Option<&Activity>, n: u64) -> Result<()> {
     let activity = a.map(|a| {
         let assets = match &a.icon {
@@ -150,7 +138,6 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    /// Odpowiedzi do odczytania i wszystko, co zostało wysłane.
     struct Pipe(Cursor<Vec<u8>>, Vec<u8>);
     impl Read for Pipe {
         fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {

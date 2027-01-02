@@ -1,4 +1,3 @@
-//! Koder AAC wbudowany w Windows (192 kb/s, 48 kHz, stereo).
 use crate::{AAC_FRAME, SAMPLE_RATE};
 use anyhow::{Context, Result};
 use std::mem::ManuallyDrop;
@@ -45,7 +44,6 @@ impl Aac {
         }
     }
 
-    /// Koduje 1024 ramki stereo; gotowe ramki AAC trafiają do `sink`.
     pub fn encode(&mut self, pcm: &[[i16; 2]], mut sink: impl FnMut(&[u8])) -> Result<()> {
         debug_assert_eq!(pcm.len(), AAC_FRAME);
         unsafe {

@@ -1,4 +1,3 @@
-//! Montaż kilku klipów: dekodowanie po kolei, przejścia, muzyka i jeden plik na końcu.
 use super::{transcode::{self, Target}, wide};
 use crate::{export::Plan, montage::{self, Joiner, Movie, Resampler}, SAMPLE_RATE};
 use anyhow::{bail, ensure, Context, Result};
@@ -8,7 +7,6 @@ use windows::{core::PCWSTR, Win32::Media::MediaFoundation::*};
 pub fn run(m: &Movie, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<()> {
     unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL)? };
     ensure!(!m.items.is_empty() && m.length() <= montage::LONGEST, "wrong length");
-    // Dźwięk to mała część pracy, więc dostaje pierwsze 10 procent paska.
     if !progress(0.01) {
         bail!(transcode::STOPPED);
     }
@@ -45,7 +43,6 @@ pub fn run(m: &Movie, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Res
         };
         for it in &m.items {
             let p = plan(it, m);
-            // Klip o innych proporcjach wypełnia kadr, a wystające brzegi są obcięte.
             let crop = Plan { aspect: Some(size), ..p.clone() }.crop(it.l.clip.width, it.l.clip.height);
             transcode::frames(&it.l, &p, crop, size, &mut |f, _| join.push(f, &mut put))?;
             ensure!(join.next(&mut put)?, "a clip has no picture");
@@ -58,7 +55,6 @@ fn plan(it: &montage::Item, m: &Movie) -> Plan {
     Plan { parts: vec![it.part], fps: m.fps, copy: false, ..Plan::whole(&it.l) }
 }
 
-/// Cały plik z muzyką w 48 kHz stereo. Czyta wszystko, co umie Windows, także dźwięk z filmu.
 pub fn music(p: &Path) -> Result<Vec<[i16; 2]>> {
     const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
     unsafe {
@@ -91,7 +87,6 @@ pub fn music(p: &Path) -> Result<Vec<[i16; 2]>> {
                 b.Unlock()?;
                 rs.push(&v, &mut out);
             }
-            // Dłuższej muzyki niż sam film i tak nie usłyszymy.
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 || out.len() > montage::LONGEST as usize * SAMPLE_RATE as usize {
                 break;
             }

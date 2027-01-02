@@ -14,7 +14,6 @@ use windows::{
 
 const SECONDS: f32 = 3.0;
 const FADE: f32 = 0.2;
-/// O tyle powiadomienie wjeżdża z boku.
 const SLIDE: f32 = 36.0;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -42,12 +41,10 @@ struct State {
     chip: Option<Chip>,
     toast: Option<Shown>,
 }
-// Okno i program działają w tym samym wątku.
 thread_local!(static STATE: RefCell<State> = RefCell::new(State::default()));
 
 pub struct Overlay {
     hwnd: HWND,
-    /// Czy system potrafi ukryć okno przed nagrywaniem (Windows 10 2004+).
     hidden: bool,
 }
 
@@ -96,7 +93,6 @@ unsafe fn raise(hwnd: HWND) {
     let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
 }
 
-/// Rysuje to, co ma być teraz widać: powiadomienie, a pod jego nieobecność stały stan.
 unsafe fn draw(hwnd: HWND) {
     STATE.with_borrow_mut(|s| {
         if let Some(t) = &s.toast {
@@ -162,7 +158,6 @@ impl Overlay {
     }
 
     pub fn toast(&mut self, t: &Toast, accent: Rgb, place: Place) {
-        // Przy błędzie także pasek czasu jest czerwony.
         let bar = if t.mark == toast::Mark::Fail { toast::RED } else { accent };
         let image = toast::toast(t, accent, scale(&place));
         STATE.with_borrow_mut(|s| s.toast = Some(Shown { image, accent: bar, place, since: Instant::now() }));

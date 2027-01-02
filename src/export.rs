@@ -1,20 +1,15 @@
-//! Plan eksportu z edytora: co z czego powstaje. Samo kodowanie robi `win::transcode`.
 use crate::{edit::Loaded, yuv::Nv12};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Plan {
-    /// Zachowane fragmenty źródła w sekundach, po kolei.
     pub parts: Vec<(f64, f64)>,
     pub speed: f64,
-    /// Proporcje kadru; `None` = jak w źródle.
     pub aspect: Option<(u32, u32)>,
-    /// Bez ponownego kodowania obrazu, jeśli się da.
     pub copy: bool,
     pub height: u32,
     pub fps: u32,
     pub bitrate: u32,
     pub sound: bool,
-    /// Głośność ścieżek z `Loaded::stems`.
     pub gains: Vec<f32>,
 }
 
@@ -32,7 +27,6 @@ impl Plan {
             gains: vec![1.0; l.stems().len()],
         }
     }
-    /// Obraz można skopiować bez utraty jakości tylko dla jednego fragmentu w oryginalnym kadrze i tempie.
     pub fn can_copy(&self) -> bool {
         self.parts.len() == 1 && self.speed == 1.0 && self.aspect.is_none()
     }
@@ -45,7 +39,6 @@ impl Plan {
     pub fn plain_sound(&self) -> bool {
         self.gains.iter().all(|g| (g - 1.0).abs() < 0.005)
     }
-    /// Kadr w źródle (x, y, szer., wys.), wyśrodkowany i parzysty.
     pub fn crop(&self, w: u32, h: u32) -> (u32, u32, u32, u32) {
         let Some((a, b)) = self.aspect else { return (0, 0, w & !1, h & !1) };
         let (cw, ch) = if w * b > h * a { (h * a / b, h) } else { (w, w * b / a) };
@@ -62,7 +55,6 @@ impl Plan {
         let video = if self.copies() { l.bitrate() } else { self.bitrate } as f64 / 8.0;
         ((audio + video) * self.seconds()) as u64
     }
-    /// Ustawienia, przy których plik zmieści się w `bytes`. `None`, gdy klip jest na to za długi.
     pub fn fit(mut self, bytes: u64, w: u32, h: u32) -> Option<Plan> {
         let audio = if self.sound { 200_000.0 } else { 0.0 };
         let rate = bytes as f64 * 8.0 * 0.92 / self.seconds().max(0.5) - audio;
@@ -82,8 +74,6 @@ impl Plan {
     }
 }
 
-/// Które klatki wyjściowe pokazać: dostaje czasy klatek źródła (w sekundach pliku wynikowego),
-/// oddaje, ile razy wydać poprzednią, żeby utrzymać stałą liczbę klatek na sekundę.
 pub struct Pacer {
     fps: f64,
     slack: f64,
@@ -96,7 +86,6 @@ impl Pacer {
         let fps = fps as f64;
         Pacer { fps, slack: 0.5 * (fps / source).min(1.0), next: 0 }
     }
-    /// Klatki wyjściowe wypadające przed `t`.
     pub fn until(&mut self, t: f64) -> std::ops::Range<u64> {
         let end = ((t * self.fps - self.slack).ceil().max(0.0) as u64).max(self.next);
         let r = self.next..end;
@@ -105,7 +94,6 @@ impl Pacer {
     }
 }
 
-/// Wycina kadr i skaluje (dwuliniowo) do NV12 `w` x `h` bez odstępów między wierszami.
 pub fn scale(src: &Nv12, crop: (u32, u32, u32, u32), w: usize, h: usize, out: &mut Vec<u8>) {
     let (cx, cy, cw, ch) = (crop.0 as usize, crop.1 as usize, crop.2 as usize, crop.3 as usize);
     out.clear();
@@ -181,7 +169,6 @@ mod tests {
 
     #[test]
     fn scaling() {
-        // Lewa połowa ciemna, prawa jasna; kadr bierze prawą.
         let (w, h, s) = (64usize, 32usize, 80usize);
         let mut d: Vec<u8> = (0..s * 40).map(|i| if i % s < 32 { 20 } else { 200 }).collect();
         d.extend([90u8, 160].repeat(s / 2 * 16));

@@ -1,4 +1,3 @@
-//! Połączenie okna z systemem i z nagrywarką. Poza Windows: atrapy do podglądu wyglądu.
 use super::State;
 
 pub const TITLE: &str = "OutSave";
@@ -18,7 +17,6 @@ pub enum Command {
     Sound = 11,
     Shot = 12,
     Show = 13,
-    /// Instaluje pobraną wersję i otwiera ją z oknem.
     Update = 14,
     CheckUpdate = 15,
 }
@@ -122,7 +120,6 @@ mod fake {
             }
         }
     }
-    /// Udaje postęp, a na końcu kopiuje źródło.
     pub fn export(l: Arc<Loaded>, plan: &Plan, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<(), String> {
         for i in 0..30 {
             std::thread::sleep(Duration::from_millis(100));
@@ -143,7 +140,6 @@ mod fake {
         pub fn open(l: Arc<Loaded>, _: Vec<usize>, _: impl Fn() + Send + 'static) -> Result<Player, String> {
             let n: u64 = Loaded::bytes(&l.clip);
             let dir = root().join("obrazy");
-            // Najbliższy rozmiarem pliku obraz to obraz tego klipu.
             let best = std::fs::read_dir(dir).into_iter().flatten().flatten()
                 .filter_map(|f| Some((f.path().file_stem()?.to_string_lossy().parse::<u64>().ok()?.checked_sub(n)?, f.path())))
                 .min_by_key(|x| x.0);

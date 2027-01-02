@@ -1,4 +1,3 @@
-//! Wczytany klip z odtwarzaczem, wspólny dla strony klipu i edytora.
 use super::sys;
 use crate::{edit::{self, Loaded}, i18n::{t, tf}};
 use eframe::egui::{self, pos2, Color32, ColorImage, Key, Rect, TextureHandle, Ui};
@@ -8,7 +7,6 @@ pub struct Media {
     pub l: Result<Arc<Loaded>, String>,
     player: Result<sys::Player, String>,
     pub screen: Option<TextureHandle>,
-    /// Ostatnia klatka, do zapisania jako PNG.
     pub still: Option<ColorImage>,
     pub len: f64,
     pub head: f64,
@@ -18,7 +16,6 @@ pub struct Media {
 }
 
 impl Media {
-    /// `stems`: składniki dźwięku osobno (edytor), inaczej gotowy miks.
     pub fn open(ctx: &egui::Context, path: &Path, stems: bool) -> Media {
         let l = edit::load(path).map(Arc::new).map_err(|e| format!("{e:#}"));
         let player = l.clone().and_then(|l| {
@@ -67,7 +64,6 @@ impl Media {
         }
     }
 
-    /// Odbiera nową klatkę i pozycję.
     pub fn update(&mut self, ctx: &egui::Context) {
         let Ok(p) = &mut self.player else { return };
         if let Some(img) = p.frame() {
@@ -83,13 +79,11 @@ impl Media {
         }
     }
 
-    /// Obraz wpasowany w `area`; zwraca zajęty prostokąt.
     pub fn draw(&self, ui: &Ui, area: Rect, radius: f32) -> Rect {
         ui.painter().rect_filled(area, radius, Color32::BLACK);
         if let Some(t) = &self.screen {
             let k = (area.width() / t.size_vec2().x).min(area.height() / t.size_vec2().y);
             let pic = Rect::from_center_size(area.center(), t.size_vec2() * k);
-            // Zaokrąglenie tylko wtedy, gdy obraz dochodzi do rogów ramki.
             let r = if (pic.width() - area.width()).abs() < 2.0 && (pic.height() - area.height()).abs() < 2.0 { radius } else { 0.0 };
             egui::Image::new(t).corner_radius(r).fit_to_exact_size(pic.size()).paint_at(ui, pic);
             return pic;
@@ -117,7 +111,6 @@ impl Media {
     }
 }
 
-/// Spacja i strzałki: (przełącz odtwarzanie, przesunięcie w sekundach).
 pub fn keys(ui: &Ui) -> (bool, f64) {
     if ui.ctx().memory(|m| m.focused().is_some()) {
         return (false, 0.0);
@@ -129,7 +122,6 @@ pub fn keys(ui: &Ui) -> (bool, f64) {
     })
 }
 
-/// Czarne przejście od dołu pod przyciskami.
 pub fn shade(ui: &Ui, rect: Rect, height: f32, radius: f32) {
     let mut m = egui::Mesh::default();
     let mid = rect.bottom() - radius;

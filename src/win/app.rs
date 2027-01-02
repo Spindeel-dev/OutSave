@@ -1,4 +1,3 @@
-//! Ikona przy zegarze, skrót klawiszowy i wykrywanie gry.
 use crate::i18n::{self, t, tf};
 use super::{audio::Controls, capture::Target, config_path, engine::{self, Engine}, local_time, log, log_path, now, shell::{self, clips_folder}, wide};
 use super::{discord::Presence, overlay::{Overlay, Place}};
@@ -35,7 +34,6 @@ const BALLOON_CLICK: u32 = WM_USER + 5;
 const WM_CLEANED: u32 = WM_APP + 3;
 const WM_UPDATE: u32 = WM_APP + 4;
 const WM_FIVEM: u32 = WM_APP + 5;
-/// Co tyle sprawdzamy kosz, limit i wolne miejsce.
 const CLEAN_EVERY: i64 = 15 * 60 * TICKS_PER_SEC;
 
 const M_SAVE: usize = 1;
@@ -45,20 +43,16 @@ const M_WINDOW: usize = 4;
 const M_QUIT: usize = 5;
 const M_RECORD: usize = 6;
 
-/// Gra, dla której nagrywamy. Uchwyt procesu w `win` pozwala zauważyć jej zamknięcie.
 struct Game {
-    /// Klucz ustawień tej gry.
     key: String,
     win: shell::WindowInfo,
     monitor: isize,
     name: String,
 }
 
-/// Trwające nagranie ekranu.
 struct Recording {
     tx: mpsc::Sender<Msg>,
     started: i64,
-    /// Suma zakończonych pauz i początek trwającej.
     paused: i64,
     pause_from: Option<i64>,
 }
@@ -71,7 +65,6 @@ impl Recording {
 struct App {
     hwnd: HWND,
     cfg: Config,
-    /// Ustawienia z poprawkami dla bieżącej gry; z nimi pracuje silnik.
     live: Config,
     engine: Option<Engine>,
     game: Option<Game>,
@@ -86,10 +79,8 @@ struct App {
     title: String,
     controls: Arc<Controls>,
     rec: Option<Recording>,
-    /// Zmiana ustawień w trakcie nagrania ekranu czeka na jego koniec.
     restart_later: bool,
     keys_on: Vec<Key>,
-    /// Zajęte skróty, o których już powiedzieliśmy.
     keys_busy: Vec<String>,
     overlay: Option<Overlay>,
     overlay_on: bool,
@@ -99,22 +90,17 @@ struct App {
     cleaning: bool,
     low_disk: bool,
     presence: Presence,
-    /// Co jest pokazane na Discordzie i od kiedy.
     session: (String, u64),
-    /// Następne sprawdzenie GitHuba i pobrana nowsza wersja.
     update_at: i64,
     checking: bool,
     update: Option<Release>,
     server: Option<fivem::Server>,
     asked: fivem::Queue,
-    /// Włączone w ustawieniach, gdy ostatnio sprawdzaliśmy: (FiveM, CS2).
     links: (bool, bool),
-    /// Hasło z pliku w folderze CS2.
     cs2_key: Arc<std::sync::Mutex<String>>,
     rounds: cs2::Watcher,
 }
 
-/// Prośba z serwera FiveM i droga na odpowiedź.
 struct Asked(Ask, mpsc::Sender<fivem::Answer>);
 
 struct Cleaned {
@@ -124,7 +110,6 @@ struct Cleaned {
 
 struct Saved {
     screen: bool,
-    /// Nazwa od serwera FiveM.
     note: String,
     result: Result<(PathBuf, f64, u64), String>,
 }
@@ -141,7 +126,6 @@ pub fn message(text: &str, icon: MESSAGEBOX_STYLE) {
     }
 }
 
-/// Logo jako ikona przy zegarze: w kolorze = nagrywa, szare = czeka.
 fn tray_icon(active: bool) -> HICON {
     let (w, h, mut px) = crate::ui::embedded(include_bytes!("../../assets/tray.png"));
     for p in px.chunks_exact_mut(4) {
@@ -165,7 +149,6 @@ fn copy_text(dst: &mut [u16], s: &str) {
     dst[..v.len()].copy_from_slice(&v);
 }
 
-/// Gra na pierwszym planie, jeśli jest włączona w ustawieniach.
 fn foreground_game(cfg: &Config, known: Option<&Game>) -> Option<Game> {
     unsafe {
         let hwnd = GetForegroundWindow();
@@ -215,7 +198,6 @@ impl App {
         }
     }
 
-    /// Litera stanu dla okna i opis dla człowieka.
     fn status(&self) -> (char, String) {
         match (&self.engine, &self.game) {
             _ if self.saving > 0 => ('Z', t("A long clip can take a while to save.").into()),
@@ -227,7 +209,6 @@ impl App {
         }
     }
 
-    /// Okno programu czyta stan z tytułu naszego ukrytego okna.
     fn publish(&mut self) {
         let (k, text) = self.status();
         let t = format!("{k}|{text}");
@@ -308,7 +289,6 @@ impl App {
         }
     }
 
-    /// Czy gracz jest teraz w grze (na pierwszym planie), a nie np. w przeglądarce.
     fn in_game(&self) -> bool {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
@@ -342,7 +322,6 @@ impl App {
             // Zajętego skrótu nie próbujemy co sekundę: zostaje na liście aż do zmiany stanu.
             self.keys_on.push(k);
             if unsafe { RegisterHotKey(Some(self.hwnd), k as i32 + 1, HOT_KEY_MODIFIERS(h.mods) | MOD_NOREPEAT, h.vk) }.is_err() {
-                // Skróty wracają przy każdym przełączeniu okna, a jedno powiadomienie wystarczy.
                 if !self.keys_busy.contains(&text) {
                     self.balloon(t("Shortcut in use"), &tf("{0} is used by another app. Change it in settings.", &[text.clone()]), true);
                     self.keys_busy.push(text);
@@ -361,7 +340,6 @@ impl App {
         self.tick();
     }
 
-    /// Powiadomienie w rogu ekranu, w stylu nakładki.
     fn toast(&mut self, title: &str, sub: &str, mark: Mark) {
         let Some(place) = self.place() else { return };
         if self.overlay.is_none() {
@@ -371,14 +349,12 @@ impl App {
             o.toast(&Toast { title: title.into(), sub: sub.into(), mark }, crate::ui::accent_rgb(&self.cfg.akcent), place);
         }
     }
-    /// Potwierdzenie skrótu; znika razem z wyłączoną nakładką.
     fn flash(&mut self, title: &str, sub: &str, mark: Mark) {
         if self.cfg.nakladka {
             self.toast(title, sub, mark);
         }
     }
 
-    /// Ekran gry, a bez gry ten z aktywnym oknem.
     fn place(&self) -> Option<Place> {
         let monitor = self.game.as_ref().map_or_else(|| unsafe { MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY) }, |g| HMONITOR(g.monitor as _));
         let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -464,7 +440,6 @@ impl App {
         self.update_keys();
     }
 
-    /// Początek i koniec nagrania ekranu.
     fn beep(&self) {
         if self.cfg.dzwiek_po_zapisie {
             unsafe {
@@ -473,7 +448,6 @@ impl App {
         }
     }
 
-    /// Czy bufor powtórek ma teraz działać.
     fn wanted(&self) -> bool {
         self.cfg.bufor && !self.paused && (self.cfg.zawsze || self.game.is_some())
     }
@@ -519,7 +493,6 @@ impl App {
         }
     }
 
-    /// Kosz starszy niż 30 dni, limit miejsca i ostrzeżenie o pełnym dysku. Praca na dysku w osobnym wątku.
     fn clean(&mut self) {
         if self.cleaning {
             return;
@@ -578,7 +551,6 @@ impl App {
         self.server_clips();
     }
 
-    /// Przechodzi na ustawienia bieżącej gry. Bufor zaczyna się od nowa tylko, gdy zmienia się obraz albo dźwięk.
     fn settle(&mut self) {
         let new = self.game.as_ref().map_or_else(|| self.cfg.clone(), |g| self.cfg.for_game(&g.key));
         let restart = self.live.needs_restart(&new);
@@ -595,7 +567,6 @@ impl App {
         }
     }
 
-    /// Łącze dla serwerów FiveM i CS2 działa tylko po włączeniu któregoś w ustawieniach.
     fn listen(&mut self) {
         let want = (self.cfg.fivem, self.cfg.cs2);
         let on = want.0 || want.1;
@@ -632,7 +603,6 @@ impl App {
             match fivem::Server::start(fivem::PORT, ask) {
                 Ok(s) => self.server = Some(s),
                 Err(e) => {
-                    // Próbujemy co sekundę, a mówimy raz.
                     busy = true;
                     if was != want {
                         log(&format!("connection for FiveM and CS2: {e:#}"));
@@ -664,7 +634,6 @@ impl App {
         }
     }
 
-    /// Stan rundy z CS2. Liczy się tylko wtedy, gdy nagrywamy CS2.
     fn round(&mut self, body: &[u8]) -> fivem::Answer {
         let info = cs2::parse(body, &self.cs2_key.lock().unwrap()).filter(|_| self.cfg.cs2).ok_or("wrong token")?;
         shell::own_telemetry().cs2.store(cs2::HEARD, Relaxed);
@@ -690,7 +659,6 @@ impl App {
         }
     }
 
-    /// Sprawdza co 12 godzin, a instaluje dopiero wtedy, gdy nikomu to nie przeszkodzi.
     fn keep_updated(&mut self) {
         if !self.cfg.aktualizacje || shell::from_store() {
             return;
@@ -729,7 +697,6 @@ impl App {
                 if super::update::installed() { upd::READY } else { upd::AVAILABLE }
             }
             Err(e) => {
-                // Bez internetu nie ma o czym powiadamiać; spróbujemy za godzinę.
                 log(&format!("update: {e}"));
                 self.update_at = now() + 3600 * TICKS_PER_SEC;
                 if self.update.is_some() && super::update::installed() { upd::READY } else { upd::FAILED }
@@ -750,7 +717,6 @@ impl App {
         }
     }
 
-    /// Status na profilu: tylko gdy coś się nagrywa i tylko za zgodą z ustawień.
     fn show_on_discord(&mut self) {
         let id = self.cfg.discord_app();
         let state = match (&self.rec, &self.engine) {
@@ -831,7 +797,6 @@ impl App {
                 Err(e) => log(&format!("ERROR starting: {e:#}")),
             }
         }
-        // Po 10 s bez błędu kolejny taki sam błąd znowu zasługuje na powiadomienie.
         if self.engine.is_some() && now() > self.retry_at + 10 * TICKS_PER_SEC {
             self.shown_error.clear();
         }
@@ -854,7 +819,6 @@ impl App {
         let names = e.names.clone();
         let game = match &self.game {
             Some(g) => g.name.clone(),
-            // Przy nagrywaniu wszystkiego też wkładamy klip do folderu gry, jeśli ją znamy.
             None => foreground_game(&self.cfg, None).map_or(t("Screen").into(), |g| g.name.clone()),
         };
         let path = engine::clip_path(&clips_folder(&self.cfg), &game, self.cfg.grupuj, &note);
@@ -911,7 +875,6 @@ impl App {
         if auto && shell::autostart() {
             shell::set_autostart(true, self.cfg.start_w_tle);
         }
-        // Gra mogła zostać odznaczona na liście.
         if self.cfg.zawsze || self.game.as_ref().is_some_and(|g| self.cfg.find_game(&g.win.exe, &g.win.class, &g.win.title).is_none_or(|f| f.0 != g.key)) {
             if !self.cfg.zawsze && self.rec.is_none() {
                 self.stop();
@@ -927,13 +890,11 @@ impl App {
     }
 }
 
-/// Wynik zapisu dla wtyczki Stream Decka.
 fn count(ok: bool) {
     let s = shell::own_telemetry();
     if ok { &s.done } else { &s.failed }.fetch_add(1, Relaxed);
 }
 
-/// Oddaje wynik pracy wątku głównemu wątkowi nagrywarki.
 fn post<T>(hwnd: isize, msg: u32, v: T) {
     let p = Box::into_raw(Box::new(v));
     unsafe {
@@ -1064,7 +1025,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     LRESULT(0)
 }
 
-/// Nagrywarka w tle. Zwraca `false`, gdy już działa inna kopia.
 pub fn run(open_window: bool) -> Result<bool> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1136,7 +1096,7 @@ pub fn run(open_window: bool) -> Result<bool> {
         app.publish();
         APP.with(|a| *a.borrow_mut() = Some(app));
         if shell::autostart() {
-            shell::set_autostart(true, background); // program mógł zostać przeniesiony do innego folderu
+            shell::set_autostart(true, background);
         }
         if open_window {
             shell::show_window();
@@ -1156,7 +1116,6 @@ pub fn run(open_window: bool) -> Result<bool> {
     }
 }
 
-/// Osiem sekund nagrania głównego monitora i raport zrozumiały bez zaglądania w kod.
 pub fn self_test(quiet: bool) -> Result<bool> {
     use std::sync::atomic::Ordering::Relaxed;
     unsafe {

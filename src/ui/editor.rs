@@ -1,4 +1,3 @@
-//! Edytor: podział i przycinanie na osi czasu, kadr, tempo i głośność ścieżek.
 use super::{clock, media::{keys, Media}, style::*, sys, watch::{speed_text, SPEEDS}, widgets::*};
 use crate::{export::Plan, i18n::{dec, t, tf}};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, ColorImage, Key, Layout, Rect, RichText, Sense, StrokeKind, TextureHandle, Ui};
@@ -26,7 +25,6 @@ struct Edit {
     gains: Vec<f32>,
 }
 
-/// Dane dorabiane w tle: miniatury i fale.
 #[derive(Default)]
 struct Extra {
     tiles: Vec<(usize, ColorImage)>,
@@ -39,7 +37,6 @@ pub struct Editor {
     now: Edit,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
-    /// Stan sprzed trwającego przeciągania.
     before: Option<Edit>,
     picked: usize,
     drag: Option<Drag>,
@@ -129,7 +126,6 @@ impl Editor {
         }
     }
 
-    /// Zapamiętuje stan przed zmianą.
     fn commit(&mut self, before: Edit) {
         if before != self.now {
             self.undo.push(before);
@@ -142,7 +138,6 @@ impl Editor {
         self.commit(before);
         self.sync();
     }
-    /// Przenosi ustawienia do odtwarzacza.
     fn sync(&mut self) {
         self.picked = self.picked.min(self.now.parts.len() - 1);
         self.media.gains(&self.now.gains);
@@ -179,7 +174,6 @@ impl Editor {
             e.picked = i + 1;
         });
     }
-    /// Granice, w których może się poruszać fragment `i`.
     fn bounds(&self, i: usize) -> (f64, f64) {
         let p = &self.now.parts;
         (if i > 0 { p[i - 1].1 } else { 0.0 }, p.get(i + 1).map_or(self.media.len, |n| n.0))
@@ -218,7 +212,6 @@ impl Editor {
     fn update(&mut self, ui: &Ui) {
         self.media.update(ui.ctx());
         if self.media.playing {
-            // Wycięte miejsca przeskakujemy, więc podgląd jest taki jak gotowy film.
             let h = self.media.head;
             if self.part_at(h).is_none() {
                 match self.now.parts.iter().find(|p| p.0 > h) {
@@ -340,7 +333,6 @@ impl Editor {
         let r = ui.interact(area, ui.id().with("video"), Sense::click());
         let pic = self.media.draw(ui, area, 8.0);
         if let Some((a, b)) = self.now.aspect.filter(|_| self.media.screen.is_some()) {
-            // Część poza kadrem zostaje widoczna, ale przyciemniona.
             let want = a as f32 / b as f32;
             let size = if pic.width() / pic.height() > want { vec2(pic.height() * want, pic.height()) } else { vec2(pic.width(), pic.width() / want) };
             let keep = Rect::from_center_size(pic.center(), size);
@@ -463,7 +455,6 @@ impl Editor {
                 });
             }
         });
-        // Przeciąganie suwaka to jedna zmiana, nie kilkadziesiąt kroków cofania.
         if before != self.now {
             self.before.get_or_insert(before);
             self.sync();
@@ -500,7 +491,6 @@ impl Editor {
                 self.delete();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                // Przybliżenie: 1 = cały klip, dalej wokół pozycji odtwarzania.
                 let most = (self.media.len / 2.0).max(1.01) as f32;
                 let mut z = (self.media.len / (self.view.1 - self.view.0).max(1e-3)) as f32;
                 let was = z;
@@ -539,11 +529,9 @@ impl Editor {
         let lanes = self.names.len();
         let h = 31.0 + 66.0 + lanes as f32 * 34.0;
         let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click_and_drag());
-        // Margines mieści uchwyty na samych końcach klipu.
         let rect = rect.shrink2(vec2(8.0, 0.0));
         let track = Rect::from_min_max(pos2(rect.left(), rect.top() + 34.0), pos2(rect.right(), rect.top() + 94.0));
         let len = self.media.len;
-        // Kółko myszy przybliża oś czasu wokół kursora.
         if let Some(m) = r.hover_pos() {
             let s = ui.input(|i| i.smooth_scroll_delta.y + (i.zoom_delta() - 1.0) * 300.0);
             if s != 0.0 {
@@ -610,7 +598,6 @@ impl Editor {
         }
 
         let p = ui.painter().with_clip_rect(rect.expand2(vec2(9.0, 1.0)));
-        // Podziałka: opisy co `step`, między nimi pięć krótkich kresek.
         let step = [0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0].into_iter().find(|s| span / s <= track.width() as f64 / 110.0).unwrap_or(1800.0);
         let mut k = (va / step * 5.0).ceil() as i64;
         while k as f64 * step / 5.0 <= vb + 1e-6 {
@@ -624,7 +611,6 @@ impl Editor {
             }
             k += 1;
         }
-        // Klatki
         p.rect_filled(track, 7.0, well());
         let count = (track.width() / (track.height() * 16.0 / 9.0)).ceil().max(1.0) as usize;
         let w = track.width() / count as f32;
@@ -638,7 +624,6 @@ impl Editor {
                 film.image(tex.id(), cell, uv, Color32::WHITE);
             }
         }
-        // Wycięte miejsca są przyciemnione, zachowane fragmenty mają ramkę.
         let mut from = 0.0;
         for q in self.now.parts.iter().copied().chain([(len, len)]) {
             let (a, b) = (x(from).max(track.left()), x(q.0).min(track.right()));
@@ -660,7 +645,6 @@ impl Editor {
                 }
             }
         }
-        // Fale ścieżek
         for (k, n) in self.names.iter().enumerate() {
             let lane = Rect::from_min_size(pos2(rect.left(), track.bottom() + 8.0 + 34.0 * k as f32), vec2(rect.width(), 30.0));
             let (ic, name, c) = track_look(n);
@@ -685,7 +669,6 @@ impl Editor {
             p.text(pos2(lane.left() + 20.0, lane.center().y), Align2::CENTER_CENTER, ic, body(18.0), TEXT);
             p.galley(pos2(lane.left() + 37.0, lane.center().y - g.size().y / 2.0), g, TEXT);
         }
-        // Głowica
         let hx = x(self.media.head);
         if hx >= rect.left() - 1.0 && hx <= rect.right() + 1.0 {
             p.vline(hx, track.top() - 8.0..=rect.bottom(), line(2.0, Color32::WHITE));

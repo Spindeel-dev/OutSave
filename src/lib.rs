@@ -1,4 +1,3 @@
-//! Części niezależne od systemu (testowane także poza Windows) + moduł `win`.
 pub mod chime;
 pub mod codec;
 pub mod config;

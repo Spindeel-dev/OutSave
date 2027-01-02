@@ -1,4 +1,3 @@
-//! Obraz H.264, HEVC i AV1: z postaci, w jakiej oddają go kodery, na format używany w MP4 i z powrotem dla dekoderów.
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -20,13 +19,10 @@ impl Codec {
     }
 }
 
-/// Nagłówki strumienia, w MP4 trzymane raz, w opisie ścieżki.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParamSets {
     pub codec: Codec,
-    /// Tylko HEVC.
     pub vps: Vec<u8>,
-    /// Dla AV1: całe OBU z nagłówkiem sekwencji.
     pub sps: Vec<u8>,
     pub pps: Vec<u8>,
 }
@@ -44,7 +40,6 @@ impl ParamSets {
     }
 }
 
-/// Iteruje po jednostkach NAL oddzielonych kodem 00 00 01 / 00 00 00 01.
 pub fn nals(data: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut pos = next_start(data, 0).map(|(_, end)| end);
     std::iter::from_fn(move || loop {
@@ -67,7 +62,6 @@ pub fn nals(data: &[u8]) -> impl Iterator<Item = &[u8]> {
 fn next_start(d: &[u8], from: usize) -> Option<(usize, usize)> {
     let mut i = from + 2;
     while i < d.len() {
-        // Trzeci bajt > 1 wyklucza trzy pozycje naraz, więc przeskakujemy.
         if d[i] > 1 {
             i += 3;
         } else if d[i] == 1 && d[i - 1] == 0 && d[i - 2] == 0 {
@@ -80,12 +74,10 @@ fn next_start(d: &[u8], from: usize) -> Option<(usize, usize)> {
 }
 
 pub struct AccessUnit {
-    /// Próbka gotowa do MP4. NAL-e mają z przodu 4-bajtową długość i nie ma wśród nich nagłówków.
     pub data: Vec<u8>,
     pub key: bool,
 }
 
-/// Zwraca `None`, gdy pakiet nie zawiera obrazu (np. same nagłówki).
 pub fn to_sample(stream: &[u8], params: &mut ParamSets) -> Option<AccessUnit> {
     if params.codec == Codec::Av1 {
         return av1_sample(stream, params);
@@ -118,11 +110,9 @@ pub fn to_sample(stream: &[u8], params: &mut ParamSets) -> Option<AccessUnit> {
     has_slice.then_some(AccessUnit { data, key })
 }
 
-/// Odwrotność `to_sample`: strumień dla dekodera. `params` dokłada nagłówki na początek.
 pub fn to_stream(sample: &[u8], codec: Codec, params: Option<&ParamSets>) -> Vec<u8> {
     let mut out = Vec::with_capacity(sample.len() + 128);
     if codec == Codec::Av1 {
-        // Klatki kluczowe mają nagłówek sekwencji w sobie.
         out.extend_from_slice(&[0x12, 0]);
         out.extend_from_slice(sample);
         return out;
@@ -151,7 +141,6 @@ fn set(slot: &mut Vec<u8>, nal: &[u8]) {
 
 const SEQUENCE: u8 = 1;
 
-/// Jednostki OBU: (typ, bajty nagłówka bez długości, zawartość). Uszkodzona długość kończy iterację.
 fn obus(mut d: &[u8]) -> impl Iterator<Item = (u8, &[u8], &[u8])> {
     std::iter::from_fn(move || {
         let h = *d.first()?;
@@ -181,7 +170,6 @@ fn obus(mut d: &[u8]) -> impl Iterator<Item = (u8, &[u8], &[u8])> {
     })
 }
 
-/// Zapisuje OBU zawsze z długością, bo w MP4 może jej nie mieć najwyżej ostatnie.
 fn put_obu(out: &mut Vec<u8>, head: &[u8], body: &[u8]) {
     out.push(head[0] | 2);
     out.extend_from_slice(&head[1..]);
@@ -199,7 +187,6 @@ fn av1_sample(stream: &[u8], params: &mut ParamSets) -> Option<AccessUnit> {
     let (mut frame, mut header) = (None, false);
     for (t, head, body) in obus(stream) {
         match t {
-            // Znacznik czasu, wypełnienie i lista kafelków nie trafiają do MP4.
             2 | 8 | 15 => continue,
             SEQUENCE => {
                 let mut o = Vec::new();
@@ -264,7 +251,6 @@ pub fn av1_config(obu: &[u8]) -> Option<[u8; 4]> {
     Some([0x81, (profile << 5 | level) as u8, (tier << 7) as u8 | 0x0c, 0])
 }
 
-/// Profil i poziom z SPS HEVC: 12 bajtów, jak w hvcC.
 pub fn hevc_profile(sps: &[u8]) -> Option<[u8; 12]> {
     // Bajt 3 po dwóch zerach to tylko zabezpieczenie strumienia.
     let mut raw = Vec::with_capacity(16);
@@ -326,11 +312,9 @@ mod tests {
     fn av1_units() {
         let seq = [0x0A, 2, 7, 7];
         let mut p = ParamSets::new(Codec::Av1);
-        // Znacznik czasu, sekwencja i klatka kluczowa bez długości.
         let au = to_sample(&[&[0x12, 0][..], &seq, &[0x30, 0x10, 5]].concat(), &mut p).unwrap();
         assert!(au.key);
         assert_eq!(au.data, [0x0A, 2, 7, 7, 0x32, 2, 0x10, 5]);
-        // Kluczowa bez nagłówka dostaje go z zapasu, zwykła nie.
         assert_eq!(to_sample(&[0x32, 2, 0x10, 6], &mut p).unwrap().data, [0x0A, 2, 7, 7, 0x32, 2, 0x10, 6]);
         let plain = to_sample(&[0x32, 2, 0x30, 6], &mut p).unwrap();
         assert!(!plain.key && plain.data == [0x32, 2, 0x30, 6]);

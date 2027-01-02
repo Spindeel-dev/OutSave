@@ -1,4 +1,3 @@
-//! Działania systemowe wspólne dla okna i nagrywarki, oraz łączność między nimi.
 use crate::i18n::{t, tf};
 use super::{log, store_app, wide};
 use crate::{config::Config, send, telemetry::Telemetry, ui::{sys::{parse_state, Command, TITLE}, State}};
@@ -23,7 +22,6 @@ use windows::{
 
 /// Stare nazwy zostają w środku, żeby nowa wersja, stara wersja i wtyczka Stream Decka widziały się nawzajem.
 pub const RECORDER_CLASS: PCWSTR = w!("ReclipWnd");
-/// Polecenia z okna; WPARAM to `Command`.
 pub const WM_COMMAND_UI: u32 = WM_APP + 10;
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
@@ -78,7 +76,6 @@ pub fn self_test() {
 pub fn show_window() {
     run_self("--okno");
 }
-/// Czy jest program Stream Deck i gdzie leży nasza wtyczka do niego.
 pub fn stream_deck() -> (bool, Option<PathBuf>) {
     let mut k = HKEY::default();
     let app = unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, w!(".streamDeckPlugin"), None, KEY_READ, &mut k) }.is_ok();
@@ -90,7 +87,6 @@ pub fn stream_deck() -> (bool, Option<PathBuf>) {
     let file = std::env::current_exe().ok().map(|e| e.with_file_name("OutSave.streamDeckPlugin")).filter(|p| p.exists());
     (app, file)
 }
-/// Zasób dla właścicieli serwerów FiveM, obok programu.
 pub fn fivem_resource() -> Option<PathBuf> {
     std::env::current_exe().ok().map(|e| e.with_file_name("OutSave-FiveM.zip")).filter(|p| p.exists())
 }
@@ -102,7 +98,6 @@ fn steam() -> Option<PathBuf> {
     let s = String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]);
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
-/// Zakłada albo usuwa plik w folderze CS2. Oddaje (hasło, stan dla okna).
 pub fn cs2_setup(on: bool) -> (String, u32) {
     use crate::cs2;
     let Some(dir) = steam() else { return (String::new(), if on { cs2::MISSING } else { cs2::OFF }) };
@@ -120,7 +115,6 @@ pub fn cs2_setup(on: bool) -> (String, u32) {
     }
 }
 
-/// Sprawdza webhook i oddaje (nazwa, numer serwera).
 pub fn webhook(address: &str) -> Result<(String, String), String> {
     let a = super::http::request("GET", &format!("{}{address}", send::API), None, 1 << 20).map_err(offline)?;
     if a.status != 200 {
@@ -132,7 +126,6 @@ fn offline(e: anyhow::Error) -> String {
     super::log(&format!("Discord channel: {e:#}"));
     t("Can't reach Discord. Are you online?").into()
 }
-/// Wysyła plik na kanał; oddaje link do wiadomości, jeśli Discord go podał.
 pub fn send_clip(address: &str, file: &Path, name: &str, text: &str, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<Option<String>, String> {
     use std::io::Read;
     let (_, guild) = webhook(address)?;
@@ -150,21 +143,17 @@ pub fn send_clip(address: &str, file: &Path, name: &str, text: &str, progress: &
     super::log("clip sent to a Discord channel");
     Ok(send::link(&guild, &a.body))
 }
-/// Miejsce na mniejszą kopię, która istnieje tylko do wysłania.
 pub fn temp_clip() -> PathBuf {
     let d = super::cache_dir("send");
     let _ = std::fs::create_dir_all(&d);
     d.join(format!("{:x}.mp4", super::now()))
 }
-/// Wersję ze Sklepu aktualizuje Sklep.
 pub fn from_store() -> bool {
     store_app::packaged()
 }
-/// Czy otwarte jest okno programu.
 pub fn window_open() -> bool {
     unsafe { FindWindowW(None, w!("OutSave")) }.is_ok_and(|h| window_info(h).is_some_and(|i| super::ours(&i.exe)))
 }
-/// Ile sekund nikt nie ruszał myszy ani klawiatury.
 pub fn away_seconds() -> u32 {
     let mut i = windows::Win32::UI::Input::KeyboardAndMouse::LASTINPUTINFO { cbSize: size_of::<windows::Win32::UI::Input::KeyboardAndMouse::LASTINPUTINFO>() as u32, dwTime: 0 };
     unsafe {
@@ -190,7 +179,6 @@ pub fn thread_init() {
     }
 }
 
-/// Zwraca `false`, gdy okno już jest otwarte (i wysuwa je na wierzch).
 pub fn claim_window() -> bool {
     unsafe {
         // Uchwyt celowo zostaje otwarty do końca procesu.
@@ -245,8 +233,6 @@ pub fn pick_folder() -> Option<String> {
     }
 }
 
-/// Okno "Zapisz jako" dla eksportu.
-/// Muzyka do montażu.
 pub fn pick_music() -> Option<PathBuf> {
     unsafe {
         thread_init();
@@ -287,7 +273,6 @@ pub fn pick_save(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// (identyfikator, nazwa) głośników albo mikrofonów.
 pub fn devices(speakers: bool) -> Vec<(String, String)> {
     use windows::Win32::{Foundation::PROPERTYKEY, Media::Audio::*, System::Com::{StructuredStorage::PropVariantToStringAlloc, STGM_READ}};
     const NAME: PROPERTYKEY = PROPERTYKEY { fmtid: windows::core::GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 14 };
@@ -316,7 +301,6 @@ pub fn devices(speakers: bool) -> Vec<(String, String)> {
     }
 }
 
-/// Główny proces Discorda (pozostałe są jego potomkami).
 pub fn discord_pid() -> Option<u32> {
     use windows::Win32::System::Diagnostics::ToolHelp::*;
     unsafe {
@@ -362,7 +346,6 @@ pub fn screen() -> (u32, u32) {
     (1920, 1080)
 }
 
-/// Miniatura z pamięci podręcznej albo świeżo zdekodowana.
 pub fn thumbnail(p: &Path) -> Option<ColorImage> {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let m = std::fs::metadata(p).ok()?;
@@ -380,7 +363,6 @@ pub fn thumbnail(p: &Path) -> Option<ColorImage> {
     Some(i)
 }
 
-/// Usuwa miniatury i ikony; odtworzą się same. Zwraca liczbę zwolnionych bajtów.
 pub fn clear_cache() -> u64 {
     let mut n = 0;
     for f in ["thumbs", "icons"].iter().flat_map(|d| std::fs::read_dir(super::cache_dir(d)).into_iter().flatten().flatten()) {
@@ -395,7 +377,6 @@ pub fn clear_cache() -> u64 {
 fn icon_file(game: &str) -> PathBuf {
     super::cache_dir("icons").join(format!("{}.png", crate::config::safe_name(game)))
 }
-/// Ikona gry zapamiętana z jej własnego pliku .exe.
 pub fn game_icon(game: &str) -> Option<ColorImage> {
     crate::ui::read_png(&icon_file(game))
 }
@@ -408,7 +389,6 @@ pub fn save_game_icon(game: &str, exe: &str) {
         let path = wide(exe);
         let Ok(f) = SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(PCWSTR(path.as_ptr()), None) else { return };
         let Ok(bmp) = f.GetImage(SIZE { cx: 64, cy: 64 }, SIIGBF_ICONONLY) else { return };
-        // Plik bez ikony daje pusty obrazek; wtedy zostają litery gry.
         if let Some((w, h, mut px)) = bitmap_bytes(bmp).filter(|b| b.2.chunks_exact(4).any(|p| p[3] > 40)) {
             for p in px.chunks_exact_mut(4) {
                 p.swap(0, 2);
@@ -425,7 +405,6 @@ pub fn save_game_icon(game: &str, exe: &str) {
     }
 }
 
-/// Klatka z klipu, a dla obcych plików miniatura Eksploratora.
 fn fresh_thumbnail(p: &Path) -> Option<ColorImage> {
     if let Some(i) = super::player::still(p) {
         return Some(crop_wide(i));
@@ -446,7 +425,6 @@ unsafe fn bitmap(bmp: HBITMAP) -> Option<ColorImage> {
     Some(ColorImage::from_rgb([w, h], &rgb))
 }
 
-/// (szerokość, wysokość, BGRA)
 unsafe fn bitmap_bytes(bmp: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
     let mut b = BITMAP::default();
     if GetObjectW(bmp.into(), size_of::<BITMAP>() as i32, Some(&mut b as *mut _ as _)) == 0 {
@@ -477,7 +455,6 @@ unsafe fn bitmap_bytes(bmp: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
     Some((w, h, px))
 }
 
-/// Przycina do 16:9, żeby obraz z innego monitora nie był rozciągnięty na karcie.
 fn crop_wide(i: ColorImage) -> ColorImage {
     let [w, h] = i.size;
     let (cw, ch) = if w * 9 > h * 16 { ((h * 16 / 9).max(1), h) } else { (w, (w * 9 / 16).max(1)) };
@@ -521,7 +498,6 @@ pub fn window_info(h: HWND) -> Option<WindowInfo> {
     }
 }
 
-/// (plik exe, tytuł okna) widocznych programów, bez samego OutSave i Eksploratora.
 pub fn running_apps() -> Vec<(String, String)> {
     unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
         let v = &mut *(lp.0 as *mut Vec<(String, String)>);
@@ -550,7 +526,6 @@ pub fn autostart() -> bool {
     unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, w!("Reclip"), RRF_RT_REG_SZ, None, None, None).is_ok() }
 }
 
-/// `background`: bez okna programu.
 pub fn set_autostart(on: bool, background: bool) {
     if store_app::packaged() {
         return store_app::set_autostart(on);
@@ -582,7 +557,6 @@ pub fn free_space(dir: &Path) -> Option<u64> {
     Some(n)
 }
 
-/// Pamięć wspólna ze statystykami. Nagrywarka ją tworzy, okno tylko otwiera.
 fn map_telemetry(create: bool) -> Option<&'static Telemetry> {
     const NAME: PCWSTR = w!("Local\\Reclip.statystyki.6");
     let size = size_of::<Telemetry>();
@@ -613,13 +587,11 @@ pub fn telemetry() -> Option<&'static Telemetry> {
     c.map(|c| c.1)
 }
 
-/// Dla nagrywarki; gdy pamięci wspólnej nie da się utworzyć, statystyki zostają u niej.
 pub fn own_telemetry() -> &'static Telemetry {
     static T: OnceLock<&'static Telemetry> = OnceLock::new();
     T.get_or_init(|| map_telemetry(true).unwrap_or_else(|| Box::leak(Box::default())))
 }
 
-/// Kładzie pliki w schowku tak, jak robi to Eksplorator, więc można je wkleić w Discordzie.
 pub fn copy_files(files: &[PathBuf]) -> Result<(), String> {
     let mut list: Vec<u16> = files.iter().flat_map(|p| wide(&p.to_string_lossy())).collect();
     list.push(0);
@@ -643,7 +615,6 @@ pub fn copy_files(files: &[PathBuf]) -> Result<(), String> {
     r.map_err(|e| tf("Could not copy: {0}", &[format!("{e}")]))
 }
 
-/// Opisy monitorów w tej samej kolejności, w jakiej wybiera je nagrywarka.
 pub fn monitors() -> Vec<String> {
     super::capture::monitors()
 }
@@ -701,7 +672,6 @@ pub struct Drive {
     pub total: u64,
 }
 
-/// Dyski stałe i wymienne, bez sieciowych i napędów optycznych.
 pub fn drives() -> Vec<Drive> {
     use windows::Win32::Storage::FileSystem::*;
     let mask = unsafe { GetLogicalDrives() };
@@ -712,7 +682,6 @@ pub fn drives() -> Vec<Drive> {
             let p = wide(&root);
             let (mut free, mut total) = (0, 0);
             unsafe {
-                // 2 = wymienny, 3 = stały
                 if !matches!(GetDriveTypeW(PCWSTR(p.as_ptr())), 2 | 3) {
                     return None;
                 }
@@ -723,7 +692,6 @@ pub fn drives() -> Vec<Drive> {
         .collect()
 }
 
-/// Czas lokalny: [rok, miesiąc, dzień, godzina, minuta].
 pub fn local(t: std::time::SystemTime) -> [u16; 5] {
     use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
     let n = t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() / 100) as u64 + 116_444_736_000_000_000;
@@ -738,7 +706,6 @@ pub fn local(t: std::time::SystemTime) -> [u16; 5] {
     [l.wYear, l.wMonth, l.wDay, l.wHour, l.wMinute]
 }
 
-/// Nowa wersja uruchomiona z innego folderu zastępuje tę, która działa w tle.
 pub fn replace_other_copy() {
     let Some(me) = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_lowercase()) else { return };
     let other = |h: HWND| window_info(h).is_some_and(|i| super::ours(&i.exe) && i.path.to_lowercase() != me);
@@ -749,13 +716,11 @@ pub fn replace_other_copy() {
     close(other);
 }
 
-/// Dla instalatora i odinstalowania: zamyka okno i nagrywarkę, zapisując trwające nagranie.
 pub fn quit_all() {
     log("closing for the installer");
     close(|h| window_info(h).is_some_and(|i| super::ours(&i.exe)));
 }
 
-/// Okna programu, także sprzed zmiany nazwy.
 fn windows() -> Vec<HWND> {
     [w!("OutSave"), w!("ReClip")].into_iter().filter_map(|t| unsafe { FindWindowW(None, t).ok() }).collect()
 }
@@ -769,7 +734,6 @@ fn close(which: impl Fn(HWND) -> bool) {
             let _ = PostMessageW(Some(h), WM_COMMAND_UI, WPARAM(Command::Quit as usize), LPARAM(0));
         }
     }
-    // Zapis trwającego nagrania może chwilę potrwać.
     for _ in 0..100 {
         if !windows().into_iter().chain(recorder()).any(&which) {
             break;

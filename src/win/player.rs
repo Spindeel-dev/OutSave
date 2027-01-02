@@ -14,7 +14,6 @@ use std::{
 };
 use windows::Win32::Media::MediaFoundation::*;
 
-/// Podgląd większy niż Full HD kosztowałby więcej, niż widać w oknie.
 const MAX: (usize, usize) = (1920, 1080);
 
 pub struct Decoder {
@@ -70,7 +69,6 @@ impl Decoder {
         Ok(())
     }
 
-    /// Podaje pakiet dekoderowi. `out` dostaje każdą gotową klatkę.
     pub unsafe fn feed(&mut self, l: &Loaded, i: usize, out: &mut dyn FnMut(i64, Nv12)) -> Result<()> {
         let p = &l.clip.video[i];
         let mut raw = Vec::with_capacity(p.data.len());
@@ -149,9 +147,7 @@ impl Decoder {
 struct Shared {
     frame: Option<ColorImage>,
     error: Option<String>,
-    /// Chwila (s), którą trzeba pokazać po przewinięciu.
     seek: Option<f64>,
-    /// Pozycja, moment startu i tempo odtwarzania.
     playing: Option<(f64, Instant, f64)>,
     quit: bool,
 }
@@ -164,7 +160,6 @@ fn video(l: &Loaded, link: &Link, repaint: &dyn Fn()) -> Result<()> {
         let start = l.clip.start;
         let half = TICKS_PER_SEC / 240;
         let n = l.clip.video.len();
-        // Numer następnego pakietu i czas ostatniej pokazanej klatki.
         let (mut next, mut shown) = (0usize, i64::MIN);
         let mut last_shown = Instant::now();
         let publish = |img: Option<ColorImage>| {
@@ -187,7 +182,6 @@ fn video(l: &Loaded, link: &Link, repaint: &dyn Fn()) -> Result<()> {
             if let Some(t) = seek {
                 let target = start + (t * TICKS_PER_SEC as f64) as i64;
                 let key = l.key_before(target + half);
-                // Krótki skok do przodu: dekodujemy dalej, bez wracania do klatki kluczowej.
                 if !(next > key && shown != i64::MIN && target >= shown) {
                     d.flush()?;
                     next = key;
@@ -197,7 +191,6 @@ fn video(l: &Loaded, link: &Link, repaint: &dyn Fn()) -> Result<()> {
                 while next < n && !found {
                     d.feed(l, next, &mut |pts, f| {
                         if !found && pts <= target + half {
-                            // Kopiujemy tylko klatki tuż przed celem, resztę dekoder musi przejść.
                             if pts > target - TICKS_PER_SEC / 8 {
                                 best = f.image(MAX.0, MAX.1);
                             }
@@ -261,7 +254,6 @@ pub struct Player {
 }
 
 impl Player {
-    /// `tracks`: ścieżki dźwięku odtwarzane razem.
     pub fn open(l: Arc<Loaded>, tracks: Vec<usize>, repaint: impl Fn() + Send + 'static) -> Result<Player, String> {
         let link: Link = Default::default();
         link.0.lock().unwrap().seek = Some(0.0);
@@ -284,7 +276,6 @@ impl Player {
         self.link.1.notify_all();
     }
 
-    /// Nowa klatka, jeśli jest.
     pub fn frame(&mut self) -> Option<ColorImage> {
         self.link.0.lock().unwrap().frame.take()
     }
@@ -352,7 +343,6 @@ impl Player {
             s.volume(v);
         }
     }
-    /// Głośność poszczególnych ścieżek, w kolejności podanej w `open`.
     pub fn gains(&mut self, g: &[f32]) {
         if let Some(s) = &self.sound {
             s.gains(g);
@@ -370,7 +360,6 @@ impl Drop for Player {
     }
 }
 
-/// Obraz na kartę w bibliotece: klatka kluczowa z 1/3 klipu.
 pub fn still(path: &Path) -> Option<ColorImage> {
     let l = edit::load(path).ok()?;
     let mut img = None;
@@ -389,8 +378,6 @@ pub fn still(path: &Path) -> Option<ColorImage> {
     img
 }
 
-/// Miniatury na oś czasu: same klatki kluczowe, więc idzie to szybko nawet dla 20 minut.
-/// `each` zwraca `false`, gdy miniatury nie są już potrzebne.
 pub fn filmstrip(path: &Path, _: f64, n: usize, mut each: impl FnMut(usize, ColorImage) -> bool) {
     let r = (|| -> Result<()> {
         let l = edit::load(path)?;

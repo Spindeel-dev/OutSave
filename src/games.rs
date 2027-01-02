@@ -1,8 +1,6 @@
-//! Lista znanych gier i rozpoznawanie ich po procesie i oknie.
 pub struct Game {
     pub id: &'static str,
     pub name: &'static str,
-    /// Początki nazw plików .exe, małymi literami.
     exe: &'static [&'static str],
 }
 

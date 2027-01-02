@@ -1,5 +1,3 @@
-//! Aktualizacje: co jest najnowszym wydaniem na GitHubie i czy pobrany plik jest właściwy.
-//! Samo pobieranie i instalacja są w `win::update`.
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -11,7 +9,6 @@ pub const FEED: &str = match option_env!("OUTSAVE_FEED") {
     None => "https://api.github.com/repos/Spindeel-dev/OutSave/releases/latest",
 };
 pub const OLD_FEED: &str = "https://api.github.com/repos/Spindeel-dev/ReClip/releases/latest";
-/// Skąd wolno pobrać instalator, oprócz `OLD_DOWNLOADS`.
 pub const DOWNLOADS: &str = match option_env!("OUTSAVE_DOWNLOADS") {
     Some(s) => s,
     None => "https://github.com/Spindeel-dev/OutSave/releases/download/",
@@ -21,13 +18,10 @@ pub const PAGE: &str = "https://github.com/Spindeel-dev/OutSave/releases/latest"
 const FILE: &str = "OutSave-Setup.exe";
 pub const MAX_SIZE: u64 = 200 << 20;
 
-/// Stan dla okna ustawień.
 pub const IDLE: u32 = 0;
 pub const CHECKING: u32 = 1;
 pub const DOWNLOADING: u32 = 2;
-/// Pobrana i sprawdzona, czeka na instalację.
 pub const READY: u32 = 3;
-/// Jest nowa, ale tej kopii (bez instalatora) nie umiemy podmienić.
 pub const AVAILABLE: u32 = 4;
 pub const NEWEST: u32 = 5;
 pub const FAILED: u32 = 6;
@@ -77,7 +71,6 @@ pub fn parse(json: &[u8]) -> Result<Release> {
     Ok(Release { version, url, sha256 })
 }
 
-/// Czy to dokładnie plik z wydania.
 pub fn genuine(data: &[u8], r: &Release) -> bool {
     Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect::<String>() == r.sha256
 }
@@ -102,7 +95,6 @@ mod tests {
 
     #[test]
     fn release() {
-        // SHA-256 tekstu "abc".
         let sum = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let good = format!("{DOWNLOADS}v9.0.0/OutSave-Setup.exe");
         let r = parse(&json("v9.0.0", &good, sum)).unwrap();

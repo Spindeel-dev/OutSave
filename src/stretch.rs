@@ -9,7 +9,6 @@ type Frame = [i16; 2];
 pub struct Stretch {
     speed: f64,
     input: Vec<Frame>,
-    /// Miejsce w `input`, od którego (nominalnie) bierzemy następny fragment.
     at: f64,
     tail: Vec<Frame>,
 }
@@ -81,7 +80,6 @@ mod tests {
             src.chunks(1000).for_each(|c| s.push(c, &mut out));
             let want = 96_000.0 / speed;
             assert!((out.len() as f64 - want).abs() < 6000.0, "{speed}: {} {want}", out.len());
-            // Liczba przejść przez zero = wysokość dźwięku; głośność bez dołków na sklejeniach.
             let body = &out[2000..out.len() - 2000];
             let cross = body.windows(2).filter(|w| (w[0][0] < 0) != (w[1][0] < 0)).count() as f64;
             let hz = cross / 2.0 / (body.len() as f64 / 48_000.0);

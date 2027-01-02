@@ -1,4 +1,3 @@
-//! Eksport z edytora: dekoder -> kadr i skala -> koder, a dźwięk miksowany z osobnych ścieżek.
 use super::{aac::Aac, encoder::Encoder, player::Decoder, sound::Mixer};
 use crate::{
     edit::{self, Loaded},
@@ -13,12 +12,10 @@ use anyhow::{bail, Context, Result};
 use std::{path::Path, sync::{mpsc, Arc}};
 use windows::Win32::Media::MediaFoundation::*;
 
-/// `progress` dostaje 0-1 i zwraca `false`, żeby przerwać.
 pub fn run(l: Arc<Loaded>, plan: &Plan, to: &Path, progress: &(dyn Fn(f32) -> bool + Sync)) -> Result<()> {
     unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL)? };
     if plan.copies() {
         let (a, b) = plan.parts[0];
-        // Oryginalny miks kopiujemy bez zmian, chyba że ktoś ruszył suwaki głośności.
         let own = plan.sound && !plan.plain_sound();
         let tracks: Vec<usize> = if plan.sound && !own && !l.clip.audio.is_empty() { vec![0] } else { vec![] };
         let mut c: Clip = l.cut(a, b, &tracks)?;
@@ -42,7 +39,6 @@ pub fn run(l: Arc<Loaded>, plan: &Plan, to: &Path, progress: &(dyn Fn(f32) -> bo
     render(&out, &sound, progress, &mut |sink| frames(&l, plan, plan.crop(sw, sh), size, sink))
 }
 
-/// Parametry pliku wynikowego.
 pub struct Target<'a> {
     pub size: (u32, u32),
     pub fps: u32,
@@ -50,12 +46,10 @@ pub struct Target<'a> {
     pub seconds: f64,
     pub to: &'a Path,
 }
-/// Odbiorca klatek NV12: (obraz, numer).
 pub type Sink<'a> = &'a mut dyn FnMut(&[u8], u64) -> Result<()>;
 /// Źródło klatek; przy drugiej próbie jest wołane od nowa.
 pub type Source<'a> = &'a mut dyn FnMut(Sink) -> Result<()>;
 
-/// Koduje na karcie graficznej, a gdy to się nie uda, na procesorze.
 pub fn render(t: &Target, sound: &[Packet], progress: &(dyn Fn(f32) -> bool + Sync), source: Source) -> Result<()> {
     let mut last = None;
     for hardware in [true, false] {
@@ -73,12 +67,10 @@ pub fn render(t: &Target, sound: &[Packet], progress: &(dyn Fn(f32) -> bool + Sy
 
 pub const STOPPED: &str = "export cancelled";
 
-/// Cały dźwięk wyniku, zakodowany, z czasem liczonym od zera.
 fn audio(l: &Arc<Loaded>, plan: &Plan) -> Result<Vec<Packet>> {
     aac(&mut |sink| pcm(l, plan, sink))
 }
 
-/// Koduje dźwięk, który `source` oddaje kawałkami.
 pub fn aac(source: &mut dyn FnMut(&mut dyn FnMut(&[[i16; 2]]) -> Result<()>) -> Result<()>) -> Result<Vec<Packet>> {
     let mut enc = Aac::new()?;
     let (mut out, mut fifo) = (Vec::new(), Vec::new());
@@ -104,7 +96,6 @@ pub fn aac(source: &mut dyn FnMut(&mut dyn FnMut(&[[i16; 2]]) -> Result<()>) -> 
     Ok(out)
 }
 
-/// Zmiksowany dźwięk wszystkich fragmentów w docelowym tempie, kawałek po kawałku.
 pub fn pcm(l: &Arc<Loaded>, plan: &Plan, sink: &mut dyn FnMut(&[[i16; 2]]) -> Result<()>) -> Result<()> {
     let mut mix = Mixer::new(l, &l.stems())?;
     let (mut total, mut done) = (0.0, 0usize);
@@ -185,7 +176,6 @@ fn encode(
     })?;
     enc.finish(&mut out)?;
     forward(enc, &mut out)?;
-    // Końcówka dźwięku po ostatniej klatce.
     for p in sound.iter().skip(heard).take_while(|p| p.pts < (total * TICKS_PER_SEC as f64) as i64) {
         let _ = tx.send(Msg::Audio(0, p.clone()));
     }
@@ -193,13 +183,11 @@ fn encode(
     Ok(())
 }
 
-/// Klatki wyniku w NV12, po kolei: `sink(obraz, numer)`.
 pub fn frames(l: &Loaded, plan: &Plan, crop: (u32, u32, u32, u32), (w, h): (u32, u32), sink: Sink) -> Result<()> {
     let mut dec = unsafe { Decoder::new(l)? };
     let mut pacer = Pacer::new(plan.fps, l.fps() as f64 * plan.speed);
-    // Ostatnia klatka; wychodzi dopiero, gdy znamy czas następnej.
     let mut held: Option<Vec<u8>> = None;
-    let mut before = 0.0; // długość wcześniejszych fragmentów w pliku wynikowym
+    let mut before = 0.0;
     for &(a, b) in &plan.parts {
         let at = |s: f64| l.clip.start + (s * TICKS_PER_SEC as f64) as i64;
         let (from, end) = (at(a), at(b));
@@ -212,7 +200,6 @@ pub fn frames(l: &Loaded, plan: &Plan, crop: (u32, u32, u32, u32), (w, h): (u32,
                 if pts >= end {
                     over = true;
                 } else if f.valid() && pts > from - TICKS_PER_SEC / 8 {
-                    // Wcześniejsze klatki są potrzebne tylko dekoderowi.
                     let mut v = Vec::new();
                     scale(&f, crop, w as usize, h as usize, &mut v);
                     got.push((pts, v));

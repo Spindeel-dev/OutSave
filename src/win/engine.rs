@@ -1,4 +1,3 @@
-//! Wątki nagrywania i zapis klipu.
 use super::{audio::{self, Controls}, capture::{Capture, Target}, encoder::Encoder, log, now, Event};
 use crate::{config::Config, edit::free_name, ring::{Clip, Packet, Ring}, spool::Spooler, telemetry::Telemetry, SLEEP_GAP, TICKS_PER_SEC};
 use anyhow::{bail, Context, Result};
@@ -78,7 +77,6 @@ impl Engine {
         self.error.lock().unwrap().clone()
     }
 
-    /// Zapisuje zrzut ekranu do pliku PNG przy najbliższej klatce.
     pub fn screenshot(&self, to: PathBuf) {
         *self.shot.lock().unwrap() = Some(to);
     }
@@ -102,7 +100,6 @@ impl Drop for Engine {
     }
 }
 
-/// Co sekundę odkłada starszą część długiego bufora na dysk.
 fn spool(ring: &Mutex<Ring>, stop: &Event, stats: &Telemetry) {
     let dir = super::log_path().with_file_name("buffer");
     let mut s = Spooler::new(dir.clone());
@@ -121,7 +118,6 @@ fn spool(ring: &Mutex<Ring>, stop: &Event, stats: &Telemetry) {
         }
         if since_check == 0 && ring.lock().unwrap().wants_disk() {
             let _ = std::fs::create_dir_all(&dir);
-            // Nigdy nie zapychamy dysku systemowego do końca.
             if super::shell::free_space(&dir).is_some_and(|n| n < 2_000_000_000) {
                 log("low disk space: buffer shortened to 2 min");
                 ring.lock().unwrap().ram_only();

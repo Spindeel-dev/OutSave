@@ -1,20 +1,16 @@
-//! Montaż: kilka klipów w jednym filmie, z przejściami i muzyką. Tu jest układ i mieszanie, a kodowanie w `win::movie`.
 use crate::{edit::Loaded, SAMPLE_RATE};
 use std::{path::PathBuf, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Transition {
     Cut,
-    /// Jeden klip przechodzi w drugi.
     Fade,
-    /// Przez czarny ekran.
     Black,
 }
 
 #[derive(Clone)]
 pub struct Item {
     pub l: Arc<Loaded>,
-    /// Zachowany kawałek w sekundach.
     pub part: (f64, f64),
 }
 
@@ -22,11 +18,9 @@ pub struct Item {
 pub struct Movie {
     pub items: Vec<Item>,
     pub transition: Transition,
-    /// Długość przejścia w sekundach.
     pub seconds: f64,
     pub music: Option<PathBuf>,
     pub music_volume: f32,
-    /// Głośność dźwięku z klipów.
     pub sound: f32,
     pub height: u32,
     pub fps: u32,
@@ -36,12 +30,10 @@ pub struct Movie {
 /// Dłuższy film nie zmieściłby dźwięku w rozsądnej pamięci.
 pub const LONGEST: f64 = 3600.0;
 
-/// Miejsce klipu w filmie, w klatkach.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Seg {
     pub start: usize,
     pub n: usize,
-    /// Klatki wejścia i wyjścia objęte przejściem.
     pub head: usize,
     pub tail: usize,
 }
@@ -69,7 +61,6 @@ impl Movie {
     pub fn length(&self) -> f64 {
         self.segs().last().map_or(0.0, |s| (s.start + s.n) as f64 / self.fps as f64)
     }
-    /// Kadr całego filmu ma proporcje pierwszego klipu.
     pub fn size(&self) -> (u32, u32) {
         let (w, h) = self.items.first().map_or((16, 9), |i| (i.l.clip.width.max(2), i.l.clip.height.max(2)));
         let w = (self.height as u64 * w as u64 + h as u64 / 2) / h as u64;
@@ -85,7 +76,6 @@ fn blend(a: &mut [u8], b: &[u8], w: u32) {
         *x = ((*x as u32 * (256 - w) + y as u32 * w + 128) >> 8) as u8;
     }
 }
-/// Przyciemnia obraz NV12; `w` = 256 zostawia go bez zmian.
 fn dim(f: &mut [u8], w: u32) {
     let luma = f.len() / 3 * 2;
     for (i, x) in f.iter_mut().enumerate() {
@@ -94,14 +84,12 @@ fn dim(f: &mut [u8], w: u32) {
     }
 }
 
-/// Skleja klatki kolejnych klipów. Trzyma w pamięci tylko końcówkę potrzebną do przejścia.
 pub struct Joiner {
     segs: Vec<Seg>,
     t: Transition,
     i: usize,
     k: usize,
     last: Vec<u8>,
-    /// Końcówka poprzedniego i bieżącego klipu.
     before: Vec<Vec<u8>>,
     tail: Vec<Vec<u8>>,
 }
@@ -110,7 +98,6 @@ impl Joiner {
         Joiner { segs, t, i: 0, k: 0, last: vec![], before: vec![], tail: vec![] }
     }
 
-    /// Klatka bieżącego klipu; nadmiarowe pomija. Gotowe klatki filmu dostaje `sink`.
     pub fn push<E>(&mut self, frame: &[u8], sink: &mut dyn FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
         let s = self.segs[self.i];
         let k = self.k;
@@ -141,7 +128,6 @@ impl Joiner {
         }
     }
 
-    /// Koniec klipu. Brakujące klatki zastępuje ostatnia. `false`, gdy klip nie dał żadnego obrazu.
     pub fn next<E>(&mut self, sink: &mut dyn FnMut(&[u8]) -> Result<(), E>) -> Result<bool, E> {
         if self.k == 0 {
             return Ok(false);
@@ -164,7 +150,6 @@ fn samples(frames: usize, fps: u32) -> usize {
     (frames as u64 * SAMPLE_RATE as u64 / fps as u64) as usize
 }
 
-/// Cały dźwięk filmu. `clip(i, n)` oddaje dźwięk klipu, `music` jest już w 48 kHz stereo.
 pub fn soundtrack<E>(m: &Movie, music: &[Frame], mut clip: impl FnMut(usize, usize) -> Result<Vec<Frame>, E>) -> Result<Vec<Frame>, E> {
     let segs = m.segs();
     let total = segs.last().map_or(0, |s| samples(s.start + s.n, m.fps));
@@ -193,7 +178,6 @@ pub fn soundtrack<E>(m: &Movie, music: &[Frame], mut clip: impl FnMut(usize, usi
         }
     }
     if !music.is_empty() && m.music_volume > 0.0 {
-        // Krótsza muzyka zaczyna się od nowa, a na końcu filmu cichnie.
         let end = (2 * SAMPLE_RATE as usize).min(total / 3).max(1);
         for (k, o) in out.iter_mut().enumerate() {
             let g = ((total - k) as f32 / end as f32).min(1.0);
@@ -203,11 +187,9 @@ pub fn soundtrack<E>(m: &Movie, music: &[Frame], mut clip: impl FnMut(usize, usi
     Ok(out)
 }
 
-/// Dźwięk z pliku o dowolnej częstotliwości i liczbie kanałów na 48 kHz stereo.
 pub struct Resampler {
     rate: u32,
     channels: usize,
-    /// Trzy poprzednie próbki, do gładkiej krzywej.
     past: [[f32; 2]; 3],
     at: f64,
     started: bool,
@@ -232,7 +214,6 @@ impl Resampler {
             let [a, b, c] = self.past;
             while self.at < 1.0 {
                 let t = self.at as f32;
-                // Catmull-Rom między b i c.
                 let v = |i: usize| {
                     let (p0, p1, p2, p3) = (a[i], b[i], c[i], x[i]);
                     p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)))
@@ -273,14 +254,12 @@ mod tests {
     #[test]
     fn joins_frames() {
         assert_eq!(run(&[3, 2], &[3, 2], Transition::Cut, 5), [50, 50, 50, 100, 100]);
-        // Za dużo albo za mało klatek z dekodera nie psuje długości.
         assert_eq!(run(&[3, 2], &[5, 1], Transition::Cut, 5), [50, 50, 50, 100, 100]);
         let f = run(&[10, 10], &[10, 8], Transition::Fade, 4);
         assert_eq!(f.len(), 16);
         assert!(f[5] == 50 && f[10] == 100 && f[6..10].windows(2).all(|w| w[0] < w[1]), "{f:?}");
         let b = run(&[10, 10], &[10, 10], Transition::Black, 4);
         assert!(b.len() == 20 && b[9] < 25 && b[10] < 35 && b[5] == 50 && b[14] == 100, "{b:?}");
-        // Bardzo krótki klip w środku.
         for t in [Transition::Fade, Transition::Black] {
             run(&[30, 1, 3, 30], &[30, 1, 3, 30], t, 15);
         }
@@ -310,12 +289,10 @@ mod tests {
         for (rate, ch) in [(44_100, 2), (48_000, 1), (96_000, 6), (8_000, 1)] {
             let data: Vec<f32> = (0..rate).flat_map(|i| std::iter::repeat_n((i as f32 * 300.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5, ch)).collect();
             let (mut r, mut o) = (Resampler::new(rate, ch), vec![]);
-            // Kawałkami, jak z pliku.
             data.chunks(ch * 777).for_each(|c| r.push(c, &mut o));
             assert!((o.len() as i64 - 48_000).abs() <= 6, "{rate}: {}", o.len());
             let ups = o.windows(2).filter(|w| w[0][0] < 0 && w[1][0] >= 0).count();
             assert!((298..=301).contains(&ups), "{rate}: {ups}");
-            // Skoki większe niż w samej fali to trzaski.
             let most = o.windows(2).map(|w| (w[1][0] as i32 - w[0][0] as i32).abs()).max().unwrap();
             assert!(most < 1000, "{rate}: {most}");
         }

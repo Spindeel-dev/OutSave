@@ -62,14 +62,12 @@ pub fn set_autostart(on: bool) {
     }
 }
 
-/// Start razem z Windows, gdy w ustawieniach wybrano start w tle.
 pub fn quiet_login() -> bool {
     packaged()
         && winrt("activation", || AppInstance::GetActivatedEventArgs()?.Kind()).is_some_and(|k| k == ActivationKind::StartupTask)
         && Config::load(&config_path()).unwrap_or_default().start_w_tle
 }
 
-/// Miejsce dziennika widoczne dla innych programów, np. Notatnika.
 pub fn real_log_path() -> PathBuf {
     let usual = log_path();
     if !packaged() {

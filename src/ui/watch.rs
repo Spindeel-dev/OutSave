@@ -1,4 +1,3 @@
-//! Strona klipu: duży odtwarzacz, tytuł i działania.
 use super::{clock, library::{play_mark, Library}, media::{keys, shade, Media}, size_text, style::*, sys, widgets::*};
 use crate::i18n::t;
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, Key, Layout, Rect, RichText, Sense, StrokeKind, Ui};
@@ -14,7 +13,6 @@ pub fn speed_text(v: f64) -> String {
 pub enum Mode {
     Page,
     Full,
-    /// Małe okienko zawsze na wierzchu.
     Small,
 }
 
@@ -86,7 +84,6 @@ impl Watch {
         }
     }
 
-    /// Odtwarzacz z przyciskami nałożonymi na obraz.
     fn stage(&mut self, ui: &mut Ui, area: Rect, radius: f32) {
         let r = ui.interact(area, ui.id().with("stage"), if self.mode == Mode::Small { Sense::click_and_drag() } else { Sense::click() });
         self.media.draw(ui, area, radius);
@@ -104,7 +101,6 @@ impl Watch {
         } else if r.clicked() {
             self.toggle();
         }
-        // Podczas odtwarzania przyciski znikają po chwili bez ruchu myszy.
         let show = !self.media.playing || self.moved.elapsed().as_secs_f32() < 2.5 && ui.rect_contains_pointer(area);
         if !show {
             if self.mode == Mode::Full {
@@ -182,7 +178,6 @@ impl Watch {
         });
     }
 
-    /// Pełny ekran i małe okienko.
     pub fn only_video(&mut self, ui: &mut Ui) {
         self.update(ui);
         self.stage(ui, ui.max_rect(), 0.0);

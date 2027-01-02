@@ -19,18 +19,15 @@ use windows::{
 const SILENT_AFTER: i64 = TICKS_PER_SEC / 5;
 const REOPEN: i64 = 2 * TICKS_PER_SEC;
 
-/// Sterowanie w trakcie nagrywania, bez ponownego uruchamiania silnika.
 #[derive(Default)]
 pub struct Controls {
     pub mic_muted: AtomicBool,
     pub sound_muted: AtomicBool,
-    /// Proces gry; 0 = nieznany.
     pub game_pid: AtomicU32,
 }
 
 #[derive(Clone, PartialEq, Debug)]
 enum Want {
-    /// Domyślne urządzenie, gdy identyfikator jest pusty.
     Device(EDataFlow, String),
     Only(u32),
     Except(u32),
@@ -84,7 +81,6 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Done_Impl {
     }
 }
 
-/// Klient WASAPI oddający dźwięk procesu z potomkami albo wszystkiego poza nim.
 unsafe fn process_client(pid: u32, only: bool) -> Result<IAudioClient> {
     use windows::Win32::System::{Com::{BLOB, StructuredStorage::*}, Variant::VT_BLOB};
     let mut p = AUDIOCLIENT_ACTIVATION_PARAMS {
@@ -125,7 +121,6 @@ impl Source {
     }
 
     unsafe fn open(en: &IMMDeviceEnumerator, want: &Want) -> Result<Stream> {
-        // Windows sam przelicza format karty na 48 kHz / 16 bitów / stereo.
         let mut flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
         let (client, device_id, event) = match want {
             Want::Device(flow, id) => {
@@ -149,8 +144,6 @@ impl Source {
         Ok(Stream { client, cap, want: want.clone(), device_id, _event: event })
     }
 
-    /// Otwiera źródło, a co 2 s sprawdza, czy nie zmieniły się głośniki albo proces.
-    /// `fallback` zastępuje źródło, którego ta wersja Windows nie potrafi otworzyć.
     unsafe fn maintain(&mut self, en: &IMMDeviceEnumerator, want: impl FnOnce() -> Option<Want>, fallback: Option<Want>) {
         let t = now();
         if t < self.check_at {
@@ -233,7 +226,6 @@ impl Source {
     }
 }
 
-/// Redukcja szumów (RNNoise) na środku mikrofonu, blokami po 10 ms.
 pub struct Denoiser {
     state: Box<DenoiseState<'static>>,
     first: bool,
@@ -266,7 +258,6 @@ pub fn run(cfg: &Config, ring: &Arc<Mutex<Ring>>, stop: &Event, stats: &Telemetr
     Ok(())
 }
 
-/// Kończy się przy zatrzymaniu albo po wybudzeniu komputera (nowa oś czasu).
 fn session(cfg: &Config, ring: &Arc<Mutex<Ring>>, stop: &Event, stats: &Telemetry, controls: &Controls) -> Result<()> {
     let t0 = now();
     let names = cfg.tracks();
@@ -339,7 +330,6 @@ fn session(cfg: &Config, ring: &Arc<Mutex<Ring>>, stop: &Event, stats: &Telemetr
                     pcm[t][i] = match *n {
                         "Microphone" => sum(&[m]),
                         "Discord" => sum(&[d]),
-                        // Bez "Mix" jest tylko ta jedna ścieżka.
                         "Game" if names.len() > 1 => sum(&[g, if own_mic { [0.0; 2] } else { m }, if own_discord { [0.0; 2] } else { d }]),
                         _ => sum(&[g, d, m]),
                     };
@@ -357,9 +347,7 @@ fn session(cfg: &Config, ring: &Arc<Mutex<Ring>>, stop: &Event, stats: &Telemetr
     Ok(())
 }
 
-/// Próba mikrofonu z ustawień: nagrywa 5 s, pokazując falę, a potem to odtwarza.
 pub struct MicTest {
-    /// Szczyty 0-1, około 30 na sekundę.
     pub levels: Arc<Mutex<Vec<f32>>>,
     pub state: Arc<Mutex<Result<bool, String>>>,
     stop: Arc<AtomicBool>,
@@ -385,7 +373,6 @@ impl Drop for MicTest {
     }
 }
 
-/// Krótki dźwięk zapisania klipu; nie czeka na jego koniec.
 pub fn clip_saved() {
     unsafe {
         let _ = PlaySoundW(PCWSTR(crate::chime::clip_saved().as_ptr() as _), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);

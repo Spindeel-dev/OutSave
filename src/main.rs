@@ -21,7 +21,6 @@ fn main() {
     } else if args.iter().any(|a| a == "--tlo") || (args.is_empty() && store_app::quiet_login()) {
         app::run(false).map(drop)
     } else {
-        // Zwykłe uruchomienie: startuje nagrywarkę z oknem, a gdy już działa, tylko otwiera okno.
         app::run(true).and_then(|started| if started { Ok(()) } else { window() })
     };
     if let Err(e) = r {

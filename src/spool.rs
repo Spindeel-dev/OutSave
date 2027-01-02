@@ -3,7 +3,6 @@
 use crate::ring::Ring;
 use std::{fs::File, io, path::{Path, PathBuf}, sync::{Arc, Mutex}};
 
-/// Do tylu sekund bufor zostaje w całości w RAM.
 pub const RAM_SECONDS: u32 = 120;
 const SEGMENT: u64 = 64 << 20;
 

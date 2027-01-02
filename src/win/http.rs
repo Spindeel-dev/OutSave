@@ -1,4 +1,3 @@
-//! Połączenia z internetem przez WinHTTP; szyfrowanie i certyfikaty sprawdza Windows.
 use super::wide;
 use anyhow::{bail, ensure, Context, Result};
 use std::{ffi::c_void, io::Read};
@@ -21,12 +20,10 @@ impl Drop for Handle {
     }
 }
 
-/// Dane do wysłania, czytane po kawałku, żeby duży klip nie zajmował pamięci.
 pub struct Upload<'a> {
     pub kind: String,
     pub length: u64,
     pub data: Box<dyn Read + 'a>,
-    /// Wysłana część; `false` przerywa.
     pub progress: &'a (dyn Fn(f32) -> bool + Sync),
 }
 pub struct Answer {

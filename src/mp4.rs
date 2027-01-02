@@ -36,7 +36,6 @@ fn scale(t: i64, to: u32) -> i64 {
 
 struct Track<'a> {
     packets: &'a [Packet],
-    /// (indeks pierwszej próbki, liczba próbek)
     chunks: Vec<(usize, usize)>,
     offsets: Vec<u64>,
     kind: Kind<'a>,
@@ -81,7 +80,6 @@ pub fn write(out: &mut impl Write, clip: &Clip, audio_names: &[&str], created_un
         });
     }
 
-    // Kolejność w pliku: chunki wszystkich ścieżek przeplecione według czasu.
     let mut order: Vec<(i64, usize, usize)> = tracks
         .iter()
         .enumerate()
@@ -132,7 +130,6 @@ pub fn write(out: &mut impl Write, clip: &Clip, audio_names: &[&str], created_un
     Ok(base + payload)
 }
 
-/// Początek pliku pisanego na bieżąco: ftyp i mdat z rozmiarem uzupełnianym na końcu.
 pub const STREAM_MDAT_AT: u64 = 32;
 pub const STREAM_SIZE_AT: u64 = STREAM_MDAT_AT + 8;
 pub fn stream_header() -> Vec<u8> {
@@ -149,7 +146,6 @@ pub fn stream_header() -> Vec<u8> {
     h
 }
 
-/// Spis treści na koniec pliku pisanego na bieżąco. Pakiety muszą być `Data::Disk` z tego pliku.
 pub fn stream_footer(clip: &Clip, names: &[&str], created_unix: u64, end: u64) -> Vec<u8> {
     let at = |p: &Packet| if let Data::Disk { at, len, .. } = &p.data { (*at, at + *len as u64) } else { (0, 0) };
     let mut tracks = Vec::new();
@@ -174,7 +170,6 @@ pub fn stream_footer(clip: &Clip, names: &[&str], created_unix: u64, end: u64) -
     moov(&tracks, clip.start, 0, end > 0xF000_0000, created_unix)
 }
 
-/// (długość w sekundach, wysokość obrazu). Czyta tylko nagłówki, także gdy są na końcu pliku.
 pub fn probe(f: &mut (impl io::Read + io::Seek)) -> Option<(f64, u32)> {
     let mut at = 0u64;
     loop {

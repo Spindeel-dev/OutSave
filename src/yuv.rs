@@ -1,4 +1,3 @@
-//! NV12 (BT.709, zakres 16-235) na RGB dla podglądu w edytorze.
 use eframe::egui::{Color32, ColorImage};
 
 pub struct Nv12<'a> {
@@ -16,7 +15,6 @@ impl Nv12<'_> {
         self.w > 1 && self.h > 1 && s >= self.w && r >= self.h && self.data.len() >= s * r + s * self.h.div_ceil(2)
     }
 
-    /// Zmniejsza do najwyżej `max_w` x `max_h`; nigdy nie powiększa.
     pub fn image(&self, max_w: usize, max_h: usize) -> Option<ColorImage> {
         if !self.valid() {
             return None;
@@ -48,7 +46,6 @@ mod tests {
 
     #[test]
     fn colours() {
-        // Biel, czerń i czerwień BT.709 w obrazie 4x4 z wyrównaniem.
         for (y, u, v, rgb) in [(235, 128, 128, [255, 255, 255]), (16, 128, 128, [0, 0, 0]), (63, 102, 240, [255, 0, 0])] {
             let mut d = vec![y; 8 * 6];
             d.extend([u, v].repeat(4 * 2));

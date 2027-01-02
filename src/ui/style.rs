@@ -1,4 +1,3 @@
-//! Kolory, czcionki i ogólny wygląd według projektu OutSave.
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle};
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Arc};
 
@@ -31,11 +30,9 @@ pub fn nav_bg() -> Color32 {
 pub fn panel() -> Color32 {
     theme().panel
 }
-/// Zagłębienia: tory pasków, oś czasu.
 pub fn well() -> Color32 {
     theme().well
 }
-/// Podświetlenie pod kursorem.
 pub fn control() -> Color32 {
     theme().control
 }
@@ -50,7 +47,6 @@ pub const WARN: Color32 = c(250, 212, 38);
 pub const VOICE: Color32 = c(168, 108, 246);
 pub const BLURPLE: Color32 = c(112, 134, 250);
 
-/// (kod, nazwa, kolor, czy tekst na nim ma być ciemny)
 pub const ACCENTS: [(&str, &str, Color32, bool); 7] = [
     ("mietowy", "Mint", c(0, 244, 208), true),
     ("niebieski", "Blue", c(47, 111, 235), false),
@@ -69,7 +65,6 @@ pub fn set_look(ctx: &egui::Context, accent_id: &str, theme_id: &str) {
     THEME.store(k, Relaxed);
     ctx.all_styles_mut(|s| {
         let v = &mut s.visuals;
-        // Na zaznaczeniu leży jasny tekst, więc jasny akcent trzeba przyciemnić.
         v.selection.bg_fill = accent_soft();
         v.panel_fill = bg();
         v.window_fill = panel();
@@ -92,15 +87,12 @@ pub fn set_look(ctx: &egui::Context, accent_id: &str, theme_id: &str) {
 pub fn accent() -> Color32 {
     ACCENTS[ACCENT.load(Relaxed)].2
 }
-/// Tekst i ikony leżące na akcencie.
 pub fn on_accent() -> Color32 {
     if ACCENTS[ACCENT.load(Relaxed)].3 { c(4, 20, 18) } else { Color32::WHITE }
 }
-/// Akcent do ikon i tekstu na ciemnym tle.
 pub fn accent_text() -> Color32 {
     if ACCENTS[ACCENT.load(Relaxed)].3 { accent() } else { accent().lerp_to_gamma(Color32::WHITE, 0.38) }
 }
-/// Tło wybranej pozycji menu.
 pub fn accent_soft() -> Color32 {
     nav_bg().lerp_to_gamma(accent(), 0.24)
 }

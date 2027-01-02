@@ -13,9 +13,7 @@ pub struct Packet {
 #[derive(Default)]
 struct Track {
     q: VecDeque<Packet>,
-    /// Ile pakietów już wypadło z przodu. Daje pakietom stałe numery.
     popped: u64,
-    /// Numer pierwszego pakietu, który nie jest jeszcze na dysku.
     unspooled: u64,
     ram: usize,
     disk: usize,
@@ -48,16 +46,13 @@ pub struct Batch {
 pub struct Ring {
     keep: i64,
     ram_only: bool,
-    /// Ścieżka 0 to obraz, kolejne to dźwięk.
     tracks: Vec<Track>,
     pub params: ParamSets,
     pub width: u32,
     pub height: u32,
-    /// Trwające nagranie ekranu dostaje te same pakiety co bufor.
     pub tap: Option<Sender<Msg>>,
 }
 
-/// Niezależna kopia do zapisu. Dane pakietów są współdzielone, nie kopiowane.
 pub struct Clip {
     /// Chwila, od której widać klip. Wcześniejsze klatki są potrzebne tylko dekoderowi.
     pub start: i64,
@@ -96,7 +91,6 @@ impl Ring {
         }
     }
 
-    /// Zaczyna nagranie do pliku.
     pub fn attach(&mut self, tx: Sender<Msg>) {
         let _ = tx.send(Msg::Params(self.params.clone(), self.width, self.height));
         self.tap = Some(tx);
@@ -109,7 +103,6 @@ impl Ring {
         }
     }
 
-    /// Zmiana długości w trakcie nagrywania, bez utraty tego, co już jest.
     pub fn set_seconds(&mut self, seconds: u32) {
         let s = if self.ram_only { seconds.min(RAM_SECONDS) } else { seconds };
         self.keep = s as i64 * TICKS_PER_SEC;
@@ -130,7 +123,7 @@ impl Ring {
             self.tell(Msg::Video(p.clone()));
         }
         if self.tracks[0].q.is_empty() && !p.key {
-            return; // bez klatki kluczowej nie da się zacząć odtwarzania
+            return;
         }
         let cutoff = p.pts - self.keep;
         let v = &mut self.tracks[0];
@@ -160,7 +153,6 @@ impl Ring {
         t.pop(n);
     }
 
-    /// Po uśpieniu komputera stare pakiety nie łączą się już z nowymi.
     pub fn clear(&mut self) {
         self.tell(Msg::Gap);
         for t in &mut self.tracks {
@@ -203,7 +195,6 @@ impl Ring {
         }
     }
 
-    /// (w pamięci, na dysku)
     pub fn bytes(&self) -> (usize, usize) {
         self.tracks.iter().fold((0, 0), |b, t| (b.0 + t.ram, b.1 + t.disk))
     }
@@ -295,7 +286,6 @@ mod tests {
         let (mem, on_disk) = disk.lock().unwrap().bytes();
         assert!(mem < 25_000 && on_disk > 3_000_000, "{mem} {on_disk}");
         assert!(file(&disk) == file(&ram));
-        // Skrócenie na żywo zostawia ostatnie sekundy, wyczyszczenie w trakcie nie myli numeracji.
         disk.lock().unwrap().set_seconds(30);
         feed(&disk, 90_000);
         assert!(disk.lock().unwrap().snapshot().unwrap().seconds() < 32.0);

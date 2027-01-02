@@ -21,7 +21,6 @@ use windows::{
 #[derive(Clone, Copy, Debug)]
 pub enum Target {
     Index(u32),
-    /// Uchwyt HMONITOR monitora, na którym jest gra.
     Monitor(isize),
 }
 
@@ -63,7 +62,6 @@ pub struct Capture {
     dup: Option<IDXGIOutputDuplication>,
     proc_: Option<Processor>,
     copy: Option<ID3D11Texture2D>,
-    /// Przeliczanie obrazu HDR; powstaje przy pierwszej takiej klatce.
     tone: Option<hdr::ToneMap>,
     light: crate::hdr::Light,
     need_copy: bool,
@@ -72,14 +70,11 @@ pub struct Capture {
     cursor: Cursor,
     draw_cursor: bool,
     retry_at: i64,
-    /// Klatki pokazane na ekranie od startu.
     pub presents: u32,
-    /// Zrzut ekranu do zrobienia z najbliższej klatki (od kiedy czeka).
     shot: Option<i64>,
     pub shot_done: Option<Shot>,
 }
 
-/// Surowa klatka BGRA.
 pub struct Shot {
     pub w: usize,
     pub h: usize,
@@ -94,7 +89,6 @@ fn find_output(target: Target) -> Result<(IDXGIAdapter1, IDXGIOutput1)> {
             for o in (0..).map_while(|i| a.EnumOutputs(i).ok()) {
                 let d = o.GetDesc()?;
                 if d.AttachedToDesktop.as_bool() {
-                    // Główny monitor zawsze zaczyna się w punkcie (0,0).
                     let primary = d.DesktopCoordinates.left == 0 && d.DesktopCoordinates.top == 0;
                     all.push((!primary, d.Monitor, a.clone(), o.cast()?));
                 }
@@ -112,7 +106,6 @@ fn find_output(target: Target) -> Result<(IDXGIAdapter1, IDXGIOutput1)> {
     }
 }
 
-/// Od głównego, dalej w kolejności systemu (tak samo jak `Target::Index`).
 pub fn monitors() -> Vec<String> {
     unsafe {
         let Ok(f) = CreateDXGIFactory1::<IDXGIFactory1>() else { return vec![] };
@@ -181,7 +174,6 @@ impl Capture {
                 shot: None,
                 shot_done: None,
             };
-            // Pierwsza próba od razu, żeby stałe problemy (np. zdalny pulpit) wyszły przy starcie.
             match c.duplicate() {
                 Err(e) if e.code() == DXGI_ERROR_UNSUPPORTED || e.code().0 == 0x80004001u32 as i32 => {
                     bail!("{}", crate::i18n::tf("Windows won't allow capturing this monitor ({0}). On a laptop with two graphics cards: Windows Settings > System > Display > Graphics, add outsave.exe and choose Power saving", &[e.to_string()]))
@@ -216,8 +208,6 @@ impl Capture {
         Ok(())
     }
 
-    /// Pobiera najświeższą klatkę (bez czekania) i zwraca bufor NV12 do zakodowania.
-    /// Gdy nic się nie zmieniło, oddaje poprzedni. `None`: nie ma jeszcze czego nagrać.
     pub fn request_shot(&mut self, now: i64) {
         self.shot = Some(now);
     }
@@ -258,7 +248,6 @@ impl Capture {
                 self.retry_at = 0;
             }
             if self.dup.is_none() && now >= self.retry_at {
-                // Przełączanie trybu ekranu, ekran UAC, Alt+Tab z pełnego ekranu: próbujemy co 100 ms.
                 self.retry_at = now + crate::TICKS_PER_SEC / 10;
                 match self.duplicate() {
                     Err(e) if e.code() == DXGI_ERROR_DEVICE_REMOVED || e.code() == DXGI_ERROR_DEVICE_RESET => {
@@ -393,7 +382,6 @@ impl Capture {
         let streams = caps.MaxInputStreams;
         let vp = self.vdev.CreateVideoProcessor(&en, 0)?;
         let v = &self.vctx;
-        // Gdy gra zmieni proporcje w trakcie, dokładamy czarne pasy zamiast rozciągać.
         let k = (ow as f64 / w as f64).min(oh as f64 / h as f64);
         let (dw, dh) = ((w as f64 * k).round() as i32, (h as f64 * k).round() as i32);
         let (dx, dy) = ((ow as i32 - dw) / 2, (oh as i32 - dh) / 2);
@@ -407,7 +395,6 @@ impl Capture {
         v.VideoProcessorSetStreamDestRect(&vp, 0, true, Some(&dst));
         for s in 0..streams.min(2) {
             v.VideoProcessorSetStreamFrameFormat(&vp, s, D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE);
-            // Bez "ulepszaczy" obrazu ze sterownika.
             v.VideoProcessorSetStreamAutoProcessingMode(&vp, s, false);
         }
         // Wejście: pełny zakres RGB; wyjście: BT.709 w zakresie telewizyjnym (tak opisany jest plik MP4).
@@ -521,7 +508,6 @@ impl Capture {
         Ok(())
     }
 
-    /// Ustawia prostokąty kursora (przycięte do ekranu) i zwraca jego obraz.
     unsafe fn place_cursor(&self, w: i32, h: i32) -> Option<ID3D11VideoProcessorInputView> {
         let (c, p) = (&self.cursor, self.proc_.as_ref()?);
         if !self.draw_cursor || !c.visible || p.streams < 2 {
@@ -556,7 +542,6 @@ fn refs(b: &IMFMediaBuffer) -> u32 {
     }
 }
 
-/// Trzy formaty kursora Windows -> BGRA z przezroczystością.
 fn cursor_pixels(raw: &[u8], w: usize, h: usize, pitch: usize, mono: bool, masked: bool) -> Option<Vec<u8>> {
     let rows = if mono { h * 2 } else { h };
     let row = if mono { w.div_ceil(8) } else { w * 4 };
@@ -573,7 +558,6 @@ fn cursor_pixels(raw: &[u8], w: usize, h: usize, pitch: usize, mono: bool, maske
                     (false, false) => &[0, 0, 0, 255],
                     (false, true) => &[255, 255, 255, 255],
                     (true, false) => &[0, 0, 0, 0],
-                    // "Odwróć kolor tła" (np. kursor tekstowy): przybliżamy szarością.
                     (true, true) => &[128, 128, 128, 255],
                 });
             } else {

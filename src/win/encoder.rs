@@ -32,7 +32,6 @@ struct Inbox {
     wake: Arc<Event>,
 }
 
-/// Koder sprzętowy działa asynchronicznie i zgłasza się zdarzeniami.
 #[implement(IMFAsyncCallback)]
 struct Listener {
     source: IMFMediaEventGenerator,
@@ -112,7 +111,6 @@ fn pack(a: u32, b: u32) -> u64 {
     (a as u64) << 32 | b as u64
 }
 
-/// Nazwy koderów sprzętowych do wyboru w ustawieniach.
 pub fn names() -> Vec<String> {
     unsafe {
         if MFStartup(MF_VERSION, MFSTARTUP_LITE).is_err() {
@@ -132,7 +130,6 @@ pub fn subtype(c: Codec) -> GUID {
     }
 }
 
-/// Formaty, które koduje karta graficzna, i czy Windows umie je odtworzyć.
 pub fn codecs() -> Vec<(Codec, bool)> {
     unsafe {
         if MFStartup(MF_VERSION, MFSTARTUP_LITE).is_err() {
@@ -186,7 +183,6 @@ unsafe fn find(hardware: bool, luid: Option<LUID>, codec: Codec) -> Result<Vec<I
 impl Encoder {
     pub fn new(dev: &ID3D11Device, luid: LUID, size: (u32, u32), fps: u32, bitrate: u32, codec: Codec, choice: &str) -> Result<Encoder> {
         if codec != Codec::H264 && choice != "cpu" {
-            // Nowsze formaty tylko na karcie; na procesorze zabrałyby grze za dużo.
             match Self::pick(Some((dev, luid)), size, fps, bitrate, codec, &[true], choice) {
                 Ok(e) => return Ok(e),
                 Err(e) => log(&format!("{e:#}; using H.264")),
@@ -195,7 +191,6 @@ impl Encoder {
         Self::pick(Some((dev, luid)), size, fps, bitrate, Codec::H264, if choice == "cpu" { &[false] } else { &[true, false] }, choice)
     }
 
-    /// Koder przyjmujący klatki z pamięci, dla eksportu z edytora.
     pub fn for_export(size: (u32, u32), fps: u32, bitrate: u32, hardware: bool) -> Result<Encoder> {
         Self::pick(None, size, fps, bitrate, Codec::H264, &[hardware], "")
     }
@@ -297,7 +292,6 @@ impl Encoder {
                 }
             }
         };
-        // Zmienny bitrate z limitem: spokojne sceny zajmują mniej, a szybkie nie zamazują się.
         set("bitrate mode", CODECAPI_AVEncCommonRateControlMode, VARIANT::from(eAVEncCommonRateControlMode_PeakConstrainedVBR.0 as u32));
         set("bitrate", CODECAPI_AVEncCommonMeanBitRate, VARIANT::from(bitrate));
         set("max bitrate", CODECAPI_AVEncCommonMaxBitRate, VARIANT::from(bitrate / 2 * 3));
@@ -360,7 +354,6 @@ impl Encoder {
         }
     }
 
-    /// Zwraca `false`, gdy koder nie nadąża i klatkę trzeba pominąć.
     pub fn submit(&mut self, buf: &IMFMediaBuffer, pts: i64, out: &mut Vec<Encoded>) -> Result<bool> {
         if self.pending.len() >= 4 {
             return Ok(false);
@@ -381,7 +374,6 @@ impl Encoder {
         Ok(true)
     }
 
-    /// Klatka NV12 z pamięci; czeka, aż koder ją przyjmie.
     pub fn submit_wait(&mut self, nv12: &[u8], pts: i64, out: &mut Vec<Encoded>) -> Result<()> {
         let b = unsafe {
             let b = MFCreateMemoryBuffer(nv12.len() as u32)?;
@@ -404,7 +396,6 @@ impl Encoder {
         Ok(())
     }
 
-    /// Wypycha klatki, które koder jeszcze trzyma.
     pub fn finish(&mut self, out: &mut Vec<Encoded>) -> Result<()> {
         let since = std::time::Instant::now();
         while !self.pending.is_empty() && since.elapsed().as_secs() < 10 {
@@ -432,7 +423,6 @@ impl Encoder {
         Ok(())
     }
 
-    /// Obsługuje zgłoszenia kodera (wywoływać po sygnale `wake`).
     pub fn pump(&mut self, out: &mut Vec<Encoded>) -> Result<()> {
         loop {
             let note = self.inbox.notes.lock().unwrap().pop_front();

@@ -1,5 +1,3 @@
-//! Wtyczka do Stream Decka: połączenie z jego programem (WebSocket na tym komputerze) i wygląd przycisków.
-//! Sterowanie samą nagrywarką jest w `bin/streamdeck.rs`.
 use crate::ui::{sys::Command, State};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
@@ -34,21 +32,17 @@ impl Action {
     }
 }
 
-/// Co teraz robi nagrywarka.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Now {
     pub state: State,
-    /// Jak w `Telemetry`: 0 = brak, 1 = trwa, 2 = wstrzymane.
     pub rec: u32,
     pub rec_seconds: u32,
     pub mic_muted: bool,
     pub sound_muted: bool,
-    /// Liczniki udanych i nieudanych zapisów.
     pub done: u32,
     pub failed: u32,
 }
 
-/// Obrazek przycisku (0 albo 1) i napis, jeśli ma być inny niż ustawiony przez użytkownika.
 pub fn look(a: Action, n: &Now) -> (u32, Option<String>) {
     let time = (n.rec > 0).then(|| {
         let s = n.rec_seconds;
@@ -67,15 +61,12 @@ pub fn look(a: Action, n: &Now) -> (u32, Option<String>) {
 #[derive(Debug, PartialEq)]
 pub enum Do {
     Send(Command),
-    /// Wysłać i poczekać na wynik zapisu.
     Wait(Command),
     Open,
-    /// Już jest tak, jak ma być.
     Nothing,
     Alert,
 }
 
-/// `want`: stan wybrany w akcji wielokrotnej Stream Decka.
 pub fn press(a: Action, n: &Now, want: Option<u32>) -> Do {
     if a == Action::Open {
         return Do::Open;
@@ -102,14 +93,12 @@ pub fn set_state(context: &str, state: u32) -> Value {
     json!({"event": "setState", "context": context, "payload": {"state": state}})
 }
 pub fn set_title(context: &str, title: Option<&str>) -> Value {
-    // Bez "title" wraca napis użytkownika.
     json!({"event": "setTitle", "context": context, "payload": title.map_or(json!({}), |t| json!({"title": t}))})
 }
 pub fn simple(event: &str, context: &str) -> Value {
     json!({"event": event, "context": context})
 }
 
-/// Najmniejszy potrzebny WebSocket: tylko tekst i tylko 127.0.0.1.
 pub struct Socket(TcpStream);
 impl Socket {
     pub fn connect(port: u16) -> Result<Socket> {
@@ -161,7 +150,6 @@ impl Socket {
         self.frame(1, v.to_string().as_bytes())
     }
 
-    /// Następna wiadomość; błąd oznacza koniec połączenia.
     pub fn read(&mut self) -> Result<Value> {
         let mut text = vec![];
         loop {
@@ -218,7 +206,6 @@ mod tests {
         assert_eq!((press(Action::Save, &off, None), press(Action::Open, &off, None)), (Do::Alert, Do::Open));
     }
 
-    /// Każda akcja z manifestu ma być znana programowi i mieć swoje obrazki.
     #[test]
     fn manifest() {
         let dir = std::path::Path::new("packaging/streamdeck/com.reclip.recorder.sdPlugin");
@@ -242,7 +229,6 @@ mod tests {
             let mut b = [0; 1024];
             let n = s.read(&mut b).unwrap();
             assert!(b[..n].ends_with(b"\r\n\r\n"));
-            // Odpowiedź, PING i wiadomość w dwóch kawałkach.
             s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n\x89\x01x\x01\x05{\"a\":\x80\x02 1").unwrap();
             s.write_all(b"\x81\x02{}").unwrap();
             let mut r = [0; 7];
@@ -250,7 +236,7 @@ mod tests {
             assert_eq!((r[0], r[1], r[6] ^ r[2]), (0x8A, 0x81, b'x'), "PONG");
         });
         let mut s = Socket::connect(port).unwrap();
-        let _ = s.read(); // "{\"a\":" + " 1" bez nawiasu: błąd JSON, ale połączenie żyje
+        let _ = s.read();
         assert_eq!(s.read().unwrap(), json!({}));
         t.join().unwrap();
         assert!(s.read().is_err());

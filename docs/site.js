@@ -1,7 +1,6 @@
 {
 const $=i=>document.getElementById(i);
 
-/* ---------- Language ---------- */
 const PL={
 nFeatures:'Funkcje',nInstall:'Instalacja',
 h1:'Wciśnij F8. Ostatnia minuta zapisana.',
@@ -62,7 +61,6 @@ let saved;try{saved=localStorage.getItem('lang')}catch{}
 if(location.hash==='#pl')saved='pl';
 if((saved||(navigator.language||'').slice(0,2))==='pl')setLang('pl');
 
-/* ---------- Copy the code ---------- */
 let back;$('copy').addEventListener('click',async()=>{const b=$('copy'),pl=lang==='pl';let ok=true;
   try{await navigator.clipboard.writeText($('lua').textContent)}catch{ok=false;const r=document.createRange();r.selectNodeContents($('lua'));getSelection().removeAllRanges();getSelection().addRange(r)}
   b.textContent=ok?(pl?'Skopiowano':'Copied'):(pl?'Zaznaczono, Ctrl+C':'Selected, Ctrl+C');clearTimeout(back);back=setTimeout(()=>b.textContent=lang==='pl'?PL.copy:EN.copy,2200)});

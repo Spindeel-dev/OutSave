@@ -1,4 +1,3 @@
-//! Pliki klipów: kosz, nagrania ekranu i pilnowanie miejsca na dysku.
 use crate::{config::{Clean, Config}, edit::free_name};
 use anyhow::{Context, Result};
 use std::{collections::BTreeSet, path::{Path, PathBuf}, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -6,20 +5,16 @@ use std::{collections::BTreeSet, path::{Path, PathBuf}, time::{Duration, SystemT
 pub const TRASH: &str = ".trash";
 /// Nazwa stała, żeby zmiana języka nie rozdzieliła nagrań na dwa foldery.
 pub const SCREENS: &str = "Screen recordings";
-/// Początek nazwy pliku nagrania ekranu.
 pub const SCREEN_PREFIX: &str = "Recording";
 pub const SHOTS: &str = "Screenshots";
 pub const TRASH_DAYS: u64 = 30;
 const DAY: u64 = 86_400;
-/// Poniżej tylu bajtów wolnego miejsca ostrzegamy i (na życzenie) sprzątamy.
 pub const LOW_DISK: u64 = 10_000_000_000;
 
 pub struct Trashed {
     pub path: PathBuf,
-    /// Podfolder, z którego pochodzi; pusty = klipy bez podziału na gry.
     pub game: String,
     pub stem: String,
-    /// Sekundy od 1970.
     pub deleted: u64,
 }
 
@@ -27,7 +22,6 @@ pub fn unix(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// Klucz ulubionych: "gra/plik.mp4".
 pub fn star_key(p: &Path) -> String {
     let parent = p.parent().and_then(|d| d.file_name()).unwrap_or_default().to_string_lossy();
     format!("{parent}/{}", p.file_name().unwrap_or_default().to_string_lossy())
@@ -46,7 +40,6 @@ fn name(p: &Path) -> String {
     p.file_name().unwrap_or_default().to_string_lossy().to_string()
 }
 
-/// (podfolder, plik) wszystkich nagrań poza koszem. Podfolder pusty dla plików wprost w folderze.
 pub fn clips(folder: &Path) -> Vec<(String, PathBuf)> {
     let mut v: Vec<_> = mp4s(folder).map(|p| (String::new(), p)).collect();
     for d in dirs(folder).filter(|d| !name(d).starts_with('.')) {
@@ -56,7 +49,6 @@ pub fn clips(folder: &Path) -> Vec<(String, PathBuf)> {
     v
 }
 
-/// Przenosi do kosza OutSave. Ten sam dysk, więc trwa chwilę nawet dla dużego pliku.
 pub fn trash(folder: &Path, p: &Path) -> Result<()> {
     let rel = p.parent().filter(|d| *d != folder).map(name).unwrap_or_default();
     let dir = folder.join(TRASH).join(if rel.is_empty() { "~" } else { &rel });
@@ -81,7 +73,6 @@ pub fn trashed(folder: &Path) -> Vec<Trashed> {
 }
 
 impl Trashed {
-    /// Dni do trwałego usunięcia, zaokrąglone w górę.
     pub fn days_left(&self, now: u64) -> u64 {
         (self.deleted + TRASH_DAYS * DAY).saturating_sub(now).div_ceil(DAY)
     }
@@ -157,7 +148,7 @@ mod tests {
         assert!(!new.exists() && clips(&dir).len() == 2);
         let t = trashed(&dir);
         assert_eq!((t.len(), t[0].days_left(unix(now))), (2, 30));
-        mk("Rust/c.mp4", 0, 10); // w międzyczasie powstał plik o tej samej nazwie
+        mk("Rust/c.mp4", 0, 10);
         let r = |g: &str| t.iter().find(|t| t.game == g).unwrap().restore(&dir).unwrap();
         assert_eq!(r("Rust"), dir.join("Rust/c (2).mp4"));
         assert_eq!(r(""), root);
@@ -174,7 +165,6 @@ mod tests {
         assert_eq!(list(&c, Some(LOW_DISK - 5)), [old.clone()]);
         c.chron_ulubione = false;
         assert_eq!(list(&c, Some(LOW_DISK - 15)), [old, star]);
-        // Kosz starszy niż 30 dni znika także bez włączonego czyszczenia.
         std::fs::create_dir_all(dir.join(".trash/CS")).unwrap();
         let gone = dir.join(format!(".trash/CS/{}~z.mp4", unix(now) - 31 * DAY));
         std::fs::write(&gone, b"x").unwrap();

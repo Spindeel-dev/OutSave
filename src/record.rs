@@ -9,7 +9,6 @@ pub enum Msg {
     Audio(usize, Packet),
     Params(ParamSets, u32, u32),
     Pause(bool),
-    /// Komputer był uśpiony.
     Gap,
     Finish,
 }
@@ -18,7 +17,6 @@ const FRAME: i64 = AAC_FRAME as i64 * TICKS_PER_SEC / SAMPLE_RATE as i64;
 /// Cicha ramka AAC-LC stereo.
 const SILENCE: [u8; 9] = [0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80];
 
-/// Ciągły odcinek nagrania między pauzami, w czasie zegara. `shift` cofa go na oś pliku.
 struct Part {
     from: i64,
     to: i64,
@@ -31,7 +29,6 @@ struct Writer {
     at: u64,
     clip: Clip,
     parts: Vec<Part>,
-    /// Czekamy na klatkę kluczową, żeby zacząć nowy odcinek.
     waiting: bool,
 }
 
@@ -123,8 +120,6 @@ impl Writer {
     }
 }
 
-/// Działa we własnym wątku, aż przyjdzie `Finish` albo zniknie nadawca.
-/// Zwraca długość w sekundach.
 pub fn run(rx: Receiver<Msg>, path: &Path, names: &[&str]) -> Result<f64> {
     std::fs::create_dir_all(path.parent().context("folder")?)?;
     let tmp: PathBuf = path.with_extension("tmp");
@@ -142,7 +137,7 @@ pub fn run(rx: Receiver<Msg>, path: &Path, names: &[&str]) -> Result<f64> {
                 Ok(Msg::Audio(t, p)) => w.audio(t, p)?,
                 Ok(Msg::Params(p, x, y)) => {
                     if !w.clip.video.is_empty() && w.clip.params.complete() && (&w.clip.params != &p || (w.clip.width, w.clip.height) != (x, y)) {
-                        return Ok(()); // inny strumień nie zmieści się w tym samym pliku
+                        return Ok(());
                     }
                     (w.clip.params, w.clip.width, w.clip.height) = (p, x, y);
                 }
@@ -151,7 +146,6 @@ pub fn run(rx: Receiver<Msg>, path: &Path, names: &[&str]) -> Result<f64> {
                     w.close_part();
                 }
                 Ok(Msg::Gap) => w.close_part(),
-                // Czekamy jeszcze chwilę na końcówkę dźwięku.
                 Ok(Msg::Finish) => {
                     w.close_part();
                     until.get_or_insert(Instant::now() + Duration::from_millis(400));
@@ -191,7 +185,6 @@ mod tests {
         tx.send(Msg::Params(ParamSets { sps: vec![0x67, 1, 2, 3], pps: vec![0x68], ..Default::default() }, 64, 64)).unwrap();
         let mut audio = 0i64;
         for i in 0..1200i64 {
-            // Pauza od 5 do 10 s, dźwięk spóźnia się o 200 ms.
             if i == 300 { tx.send(Msg::Pause(true)).unwrap(); }
             if i == 600 { tx.send(Msg::Pause(false)).unwrap(); }
             tx.send(Msg::Video(Packet { pts: base + i * f, key: i % 60 == 30, data: vec![i as u8; 30].into() })).unwrap();
@@ -202,7 +195,6 @@ mod tests {
         }
         tx.send(Msg::Finish).unwrap();
         let sec = run(rx, &path, &["Mix"]).unwrap();
-        // 0,5 s czekania na klatkę kluczową na początku i po pauzie.
         assert!((sec - 14.0).abs() < 0.05, "{sec}");
         let (d, h) = mp4::probe(&mut File::open(&path).unwrap()).unwrap();
         assert!((d - sec).abs() < 0.05 && h == 64, "{d} {h}");

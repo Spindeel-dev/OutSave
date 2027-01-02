@@ -1,4 +1,3 @@
-//! Pobranie nowego wydania i uruchomienie instalatora.
 use super::{cache_dir, http, log, shell::own_telemetry, store_app};
 use crate::update::{self, genuine, Release, Version};
 use anyhow::{bail, ensure, Result};
@@ -15,7 +14,6 @@ fn folder() -> PathBuf {
 fn file(v: Version) -> PathBuf {
     folder().join(format!("OutSave-Setup-{v}.exe"))
 }
-/// Wersja, którą już próbowaliśmy zainstalować.
 fn note() -> PathBuf {
     folder().join("tried.txt")
 }
@@ -23,7 +21,6 @@ pub fn tried() -> Option<Version> {
     std::fs::read_to_string(note()).ok().and_then(|s| Version::parse(&s))
 }
 
-/// Po starcie: sprząta i mówi, czy właśnie się zaktualizowaliśmy.
 pub fn finished() -> bool {
     let current = Version::current();
     let done = tried() == Some(current);
@@ -44,7 +41,6 @@ fn get(url: &str) -> Result<Vec<u8>> {
     Ok(a.body)
 }
 
-/// Zwraca nowsze wydanie, jeśli jest. Dla kopii z instalatora także pobiera je i sprawdza.
 pub fn check() -> Result<Option<Release>> {
     let state = |s: u32| own_telemetry().update.store(s, Relaxed);
     state(update::CHECKING);
@@ -71,7 +67,6 @@ pub fn check() -> Result<Option<Release>> {
     Ok(Some(r))
 }
 
-/// Instalator zamyka OutSave, podmienia pliki i uruchamia go znowu, z oknem albo w tle.
 pub fn install(r: &Release, window: bool) -> Result<()> {
     let p = file(r.version);
     ensure!(genuine(&std::fs::read(&p)?, r), "the downloaded file has changed");

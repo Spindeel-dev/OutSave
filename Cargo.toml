@@ -12,7 +12,6 @@ default-run = "outsave"
 name = "outsave"
 path = "src/main.rs"
 
-# Wtyczka do Stream Decka.
 [[bin]]
 name = "outsave-streamdeck"
 path = "src/bin/streamdeck.rs"

@@ -1,4 +1,3 @@
-//! outsave-streamdeck.exe: uruchamia ją program Stream Deck. Steruje działającą nagrywarką.
 #![windows_subsystem = "windows"]
 
 #[cfg(windows)]
@@ -15,13 +14,11 @@ mod plugin {
     use outsave::{deck::*, ui::State, win::{cache_dir, shell}};
     use std::{collections::HashMap, path::PathBuf, sync::{atomic::Ordering::Relaxed, mpsc::{self, RecvTimeoutError}}, time::{Duration, Instant}};
 
-    /// Zapis długiego klipu trwa; po tym czasie już nie czekamy na wynik.
     const PATIENCE: Duration = Duration::from_secs(120);
 
     struct Button {
         action: Action,
         shown: Option<(u32, Option<String>)>,
-        /// Liczniki sprzed naciśnięcia i jego czas.
         waiting: Option<(u32, u32, Instant)>,
     }
 
@@ -40,7 +37,6 @@ mod plugin {
         }
     }
 
-    /// Nagrywarka zapisuje przy starcie, gdzie jest jej plik.
     fn program() -> Option<PathBuf> {
         let p = PathBuf::from(std::fs::read_to_string(cache_dir("program.txt")).ok()?.trim());
         (p.file_name()?.eq_ignore_ascii_case("outsave.exe") && p.is_absolute() && p.exists()).then_some(p)
@@ -60,12 +56,10 @@ mod plugin {
         });
         let mut buttons: HashMap<String, Button> = HashMap::new();
         loop {
-            // Bez przycisków na wierzchu nie ma czego odświeżać.
             let wait = Duration::from_millis(if buttons.is_empty() { 60_000 } else { 250 });
             let msg = match rx.recv_timeout(wait) {
                 Ok(v) => Some(v),
                 Err(RecvTimeoutError::Timeout) => None,
-                // Stream Deck został zamknięty.
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             };
             let n = now();

@@ -1,11 +1,9 @@
-//! Strona montażu: kolejność i przycięcie klipów, przejścia, muzyka i zrobienie jednego filmu.
 use super::{clock, dialogs::Work, library::{tag, Library}, media::{keys, Media}, style::*, sys, widgets::*};
 use crate::{config::{safe_name, Config}, edit::{self, Loaded}, i18n::{self, t, tf}, montage::{self, Item, Transition}};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, ColorImage, Layout, Rect, RichText, Sense, StrokeKind, TextureHandle, Ui};
 use egui_phosphor::regular as icon;
 use std::{path::{Path, PathBuf}, sync::{Arc, Mutex}};
 
-/// Folder na gotowe filmy.
 const FOLDER: &str = "Montages";
 const TILES: usize = 14;
 const MIN_PART: f64 = 0.5;
@@ -209,7 +207,6 @@ impl Montage {
         self.work = Some(Work::run(ctx, to, move |p| sys::movie(&m, &file, p)));
     }
 
-    /// Okno postępu; oddaje gotowy film, gdy ktoś chce go obejrzeć.
     fn progress(&mut self, ctx: &egui::Context, lib: &mut Library) -> Option<PathBuf> {
         let w = self.work.as_ref()?;
         let result = w.result.lock().unwrap().clone();
@@ -300,7 +297,6 @@ impl Montage {
         self.range(ui, track, len);
     }
 
-    /// Pasek z klatkami i dwoma uchwytami: co z klipu trafi do filmu.
     fn range(&mut self, ui: &mut Ui, track: Rect, len: f64) {
         for (i, img) in self.strip.found.lock().unwrap().drain(..) {
             self.strip.tiles[i] = Some(ui.ctx().load_texture(format!("strip{i}"), img, egui::TextureOptions::LINEAR));
@@ -472,7 +468,6 @@ impl Montage {
         }
         if let Some((a, b)) = swap {
             self.parts.swap(a, b);
-            // Wybrany klip zostaje wybrany, razem z otwartym podglądem.
             self.picked = if self.picked == a { b } else if self.picked == b { a } else { self.picked };
         } else if let Some(i) = remove {
             self.parts.remove(i);
@@ -486,7 +481,6 @@ impl Montage {
         }
     }
 
-    /// Wybór klipów z biblioteki.
     fn adder(&mut self, ctx: &egui::Context, lib: &mut Library) {
         let Some(mut search) = self.adding.take() else { return };
         let mut done = false;

@@ -25,7 +25,6 @@ fn main() {
         let to = format!("{}/{name}.mp4", a[2]);
         let _ = std::fs::remove_file(&to);
         let r = transcode::run(l.clone(), &p, to.as_ref(), &|_| true);
-        // Surowe klatki i dźwięk tuż przed koderami, do porównania poza Windows.
         let (cw, ch) = (l.clip.width, l.clip.height);
         let size = p.size(cw, ch);
         let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{}/{name}_{}x{}.nv12", a[2], size.0, size.1)).unwrap());

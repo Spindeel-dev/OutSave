@@ -1,8 +1,6 @@
-//! Dźwięk zapisania klipu, liczony w programie, więc nie potrzebuje pliku ani cudzej licencji.
 use crate::SAMPLE_RATE;
 use std::{f32::consts::TAU, sync::OnceLock};
 
-/// Dwie krótkie, wznoszące się nuty: (początek w sekundach, częstotliwość, głośność).
 const NOTES: [(f32, f32, f32); 2] = [(0.0, 1046.5, 0.8), (0.085, 1568.0, 1.0)];
 const SECONDS: f32 = 0.6;
 const VOLUME: f32 = 0.24;
@@ -17,7 +15,6 @@ fn samples() -> Vec<[i16; 2]> {
                 .map(|&(from, hz, loud)| {
                     let t = t - from;
                     let tone = |k: f32, a: f32, fade: f32| a * (TAU * hz * k * t).sin() * (-t / fade).exp();
-                    // Wyższe tony gasną szybciej, jak w dzwonku.
                     (tone(1.0, 1.0, 0.12) + tone(2.0, 0.3, 0.05) + tone(3.0, 0.12, 0.025)) * loud * (t / 0.004).min(1.0)
                 })
                 .sum();
@@ -26,13 +23,11 @@ fn samples() -> Vec<[i16; 2]> {
         .collect()
 }
 
-/// Gotowy plik WAV w pamięci, ważny do końca programu.
 pub fn clip_saved() -> &'static [u8] {
     static W: OnceLock<Vec<u8>> = OnceLock::new();
     W.get_or_init(|| wav(&samples()))
 }
 
-/// Dźwięk stereo 16-bit jako plik WAV.
 pub fn wav(s: &[[i16; 2]]) -> Vec<u8> {
     let bytes = s.len() as u32 * 4;
     let mut w = Vec::with_capacity(44 + bytes as usize);

@@ -11,7 +11,6 @@ pub struct Loaded {
     pub names: Vec<String>,
 }
 
-/// Dzieci pudełka MP4: (nazwa, zawartość). Uszkodzone rozmiary kończą iterację.
 fn boxes(mut d: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
     std::iter::from_fn(move || {
         let n = be32(d, 0)? as usize;
@@ -27,14 +26,12 @@ fn be32(d: &[u8], at: usize) -> Option<u32> {
 fn find<'a>(d: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
     path.iter().try_fold(d, |d, name| boxes(d).find(|b| b.0 == *name).map(|b| b.1))
 }
-/// Tabela `n` wpisów po `k` liczb, zaczynająca się po wersji/flagach.
 fn table(d: &[u8], k: usize) -> Option<Vec<Vec<u32>>> {
     let n = be32(d, 4)? as usize;
     let rows = d.get(8..8 + n.checked_mul(k * 4)?)?;
     Some(rows.chunks_exact(k * 4).map(|r| (0..k).map(|i| be32(r, i * 4).unwrap()).collect()).collect())
 }
 
-/// Tablica poprzedzona 2-bajtową długością; oddaje też resztę.
 fn sized(d: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     let n = u16::from_be_bytes(d.get(..2)?.try_into().ok()?) as usize;
     Some((d.get(2..2 + n)?.to_vec(), &d[2 + n..]))
@@ -49,7 +46,6 @@ fn hvcc(c: &[u8]) -> Option<ParamSets> {
     let mut d = c.get(23..)?;
     for _ in 0..c[22] {
         let kind = d.first()? & 0x3f;
-        // Nasze pliki mają po jednym nagłówku każdego rodzaju.
         if d.get(1..3)? != [0, 1] {
             return None;
         }
@@ -150,7 +146,6 @@ fn track(t: &[u8], movie_scale: i64, file: &Arc<File>, len: u64) -> Option<Raw> 
         };
         Some((params, wh >> 16, wh & 0xFFFF))
     } else {
-        // Tylko nasz format dźwięku; inny wymagałby przepisania opisu ścieżki.
         find(stsd, &[b"mp4a"])?;
         if media_scale != SAMPLE_RATE as i64 || durations.iter().any(|&d| d != AAC_FRAME as u32) {
             return None;
@@ -203,7 +198,6 @@ pub fn load(path: &Path) -> Result<Loaded> {
 }
 
 impl Loaded {
-    /// Wycina `[from, to]` sekund. `tracks` to numery ścieżek dźwięku w wybranej kolejności.
     pub fn cut(&self, from: f64, to: f64, tracks: &[usize]) -> Result<Clip> {
         let c = &self.clip;
         let at = |s: f64| c.start + (s * TICKS_PER_SEC as f64) as i64;
@@ -223,7 +217,6 @@ impl Loaded {
         Ok(Clip { start: a.max(video[0].pts), video, audio, params: c.params.clone(), width: c.width, height: c.height })
     }
 
-    /// Ścieżki, które razem dają cały dźwięk. "Mix" pomijamy, gdy są jego składniki.
     pub fn stems(&self) -> Vec<usize> {
         let mix = |n: &String| n == "Mix" || n == "Miks";
         let n = self.names.len().min(self.clip.audio.len());
@@ -237,17 +230,14 @@ impl Loaded {
             return 60;
         }
         let real = (v.len() - 1) as f64 * TICKS_PER_SEC as f64 / span as f64;
-        // Zgubiona klatka tu i tam nie zmienia nominalnej wartości.
         [24, 30, 60, 120, 144, 240].into_iter().find(|&f| real > f as f64 * 0.9 && real < f as f64 * 1.03).unwrap_or((real.round() as u32).clamp(10, 240))
     }
 
-    /// Średni bitrate obrazu.
     pub fn bitrate(&self) -> u32 {
         let n: u64 = self.clip.video.iter().map(|p| p.data.len() as u64).sum();
         (n as f64 * 8.0 / self.clip.seconds().max(0.1)).min(4e9) as u32
     }
 
-    /// Numer klatki kluczowej, od której trzeba dekodować, żeby zobaczyć chwilę `pts`.
     pub fn key_before(&self, pts: i64) -> usize {
         self.clip.video.iter().rposition(|p| p.key && p.pts <= pts).unwrap_or(0)
     }
@@ -257,7 +247,6 @@ impl Loaded {
     }
 }
 
-/// Pierwsza wolna nazwa: "x.mp4", "x (2).mp4"...
 pub fn free_name(dir: &Path, base: &str) -> PathBuf {
     (1..)
         .map(|i| if i == 1 { dir.join(format!("{base}.mp4")) } else { dir.join(format!("{base} ({i}).mp4")) })
@@ -265,7 +254,6 @@ pub fn free_name(dir: &Path, base: &str) -> PathBuf {
         .unwrap()
 }
 
-/// Pisze do pliku .tmp i dopiero gotowy zmienia na .mp4.
 pub fn save(clip: &Clip, names: &[&str], path: &Path) -> Result<u64> {
     std::fs::create_dir_all(path.parent().context("folder")?).context("can't create the clip folder")?;
     let tmp = path.with_extension("tmp");

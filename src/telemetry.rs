@@ -25,26 +25,19 @@ pub struct Telemetry {
     pub mic_open: AtomicU32,
     pub mic_muted: AtomicU32,
     pub sound_muted: AtomicU32,
-    /// Klatki pokazane na ekranie, licznik.
     pub presents: AtomicU32,
     /// Nagranie ekranu: 0 = brak, 1 = trwa, 2 = wstrzymane.
     pub rec: AtomicU32,
     pub rec_seconds: AtomicU32,
     /// Nazwa karty, UTF-16, po dwa znaki w liczbie.
     pub gpu: [AtomicU32; 32],
-    /// Udane i nieudane zapisy klipów, nagrań i zrzutów, liczniki dla Stream Decka.
     pub done: AtomicU32,
     pub failed: AtomicU32,
-    /// Połączenie z Discordem, stałe z `discord`.
     pub discord: AtomicU32,
-    /// Stałe z `update` i numer nowej wersji.
     pub update: AtomicU32,
     pub update_version: AtomicU32,
-    /// Długość klipu w tej grze, sekundy.
     pub seconds: AtomicU32,
-    /// Łącze dla serwerów FiveM, stałe z `fivem`.
     pub fivem: AtomicU32,
-    /// Łącze z CS2, stałe z `cs2`.
     pub cs2: AtomicU32,
 }
 

@@ -1,4 +1,3 @@
-//! Ustawienia: zakładki z panelami, zapis dopiero przyciskiem "Zapisz zmiany".
 use super::{size_text, status::meter, style::*, sys, widgets::*, State, Window};
 use crate::{
     discord, update,
@@ -22,18 +21,15 @@ pub enum Tab {
     Apps,
 }
 
-/// Listy z systemu; czytane w tle przy wejściu w ustawienia, bo bywają powolne.
 #[derive(Default)]
 pub struct Lists {
     speakers: Vec<(String, String)>,
     mics: Vec<(String, String)>,
     encoders: Vec<String>,
-    /// Formaty z karty graficznej i czy Windows je odtworzy.
     codecs: Vec<(Codec, bool)>,
     monitors: Vec<String>,
     apps: Vec<(String, String)>,
     screen: (u32, u32),
-    /// Program Stream Deck i plik naszej wtyczki.
     deck: (bool, Option<std::path::PathBuf>),
     rx: Option<mpsc::Receiver<Lists>>,
     loaded: bool,
@@ -42,7 +38,6 @@ pub struct Lists {
     hook: Hook,
 }
 
-/// Dodawanie kanału Discorda: wklejony adres i sprawdzanie go w tle.
 #[derive(Default)]
 struct Hook {
     text: String,
@@ -705,7 +700,6 @@ impl Window {
                         let w = (ui.available_width() - 124.0).clamp(90.0, 200.0);
                         let (r, s) = ui.allocate_exact_size(vec2(w, 35.0), Sense::click());
                         ui.painter().rect_stroke(r, 7.0, line(1.0, EDGE), StrokeKind::Inside);
-                        // Koniec ścieżki mówi więcej niż początek, więc skracamy z przodu.
                         let text = shorten(ui, &folder.display().to_string(), w - 24.0);
                         ui.painter().text(pos2(r.left() + 13.0, r.center().y), Align2::LEFT_CENTER, text, body(14.0), TEXT);
                         if s.on_hover_text(format!("{}\n{}", folder.display(), t("Click to open"))).clicked() {
@@ -840,7 +834,6 @@ impl Window {
         }
     }
 
-    /// Ustawienia jednej gry. Puste pole bierze wartość z zakładki Nagrywanie.
     pub(super) fn game_dialog(&mut self, ctx: &egui::Context) {
         let Some((key, name)) = self.game.clone() else { return };
         let screen = if self.lists.screen.1 > 0 { self.lists.screen } else { (1920, 1080) };
@@ -876,7 +869,6 @@ impl Window {
                 }
             });
         });
-        // Gra bez własnych wartości nie zostawia pustego wpisu w pliku.
         if g == ForGame::default() {
             c.osobne.remove(&key);
         } else {
@@ -888,7 +880,6 @@ impl Window {
     }
 }
 
-/// Przycisk ustawień gry; w kolorze, gdy gra ma własne.
 fn own_button(ui: &mut Ui, c: &Config, key: &str) -> bool {
     let own = c.osobne.get(key);
     let r = ghost(ui, icon::SLIDERS_HORIZONTAL, t("Settings for this game"), 21.0, if own.is_some() { accent_text() } else { MUTED });
@@ -969,7 +960,6 @@ fn channels(ui: &mut Ui, list: &mut Vec<Channel>, hook: &mut Hook) {
     ui.add_space(8.0);
 }
 
-/// Dwie kolumny o podanym udziale lewej; każda ma własną wysokość.
 fn columns(ui: &mut Ui, part: f32, f: &mut dyn FnMut(&mut Ui, bool)) {
     let full = ui.available_rect_before_wrap();
     let gap = 20.0;
@@ -1002,7 +992,6 @@ fn accents(ui: &mut Ui, now: &mut String) {
     }
 }
 
-/// Fala z testu mikrofonu; przed testem spokojny wzór.
 fn wave(ui: &Ui, r: Rect, v: &[f32]) {
     let n = (r.width() / 7.0) as usize;
     for i in 0..n {
@@ -1018,7 +1007,6 @@ fn wave(ui: &Ui, r: Rect, v: &[f32]) {
     }
 }
 
-/// Pierścień zajętości.
 fn ring(ui: &mut Ui, used: u64, limit_gb: u32) {
     let d = 207.0f32.min(ui.available_width());
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), d), Sense::hover());
@@ -1039,7 +1027,6 @@ fn ring(ui: &mut Ui, used: u64, limit_gb: u32) {
     ui.painter().text(c + vec2(0.0, 18.0), Align2::CENTER_CENTER, tf("of {0} GB", &[limit_gb.to_string()]), body(14.5), MUTED);
 }
 
-/// Limit w GB: minus, wartość do wpisania, plus.
 fn limit(ui: &mut Ui, v: &mut u32) {
     let (r, _) = ui.allocate_exact_size(vec2(200.0, 33.0), Sense::hover());
     ui.painter().rect_stroke(r, 7.0, line(1.0, EDGE), StrokeKind::Inside);
@@ -1075,7 +1062,6 @@ fn shorten(ui: &Ui, s: &str, w: f32) -> String {
     v.iter().map(|&(i, _)| format!("…{}", &s[i..])).find(|x| fits(x)).unwrap_or_default()
 }
 
-/// `Some(None)` = anulowano, `Some(Some(..))` = wciśnięto klawisz.
 fn read_hotkey(ctx: &egui::Context) -> Option<Option<String>> {
     ctx.input(|i| {
         i.events.iter().find_map(|e| {

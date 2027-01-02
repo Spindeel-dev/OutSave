@@ -1,4 +1,3 @@
-//! Przeliczanie klatek HDR na karcie graficznej: jeden trójkąt na cały ekran i krótki program z `crate::hdr`.
 use crate::hdr::{Light, KNEE};
 use anyhow::{bail, Context, Result};
 use std::ffi::c_void;
@@ -15,7 +14,6 @@ use windows::{
     },
 };
 
-/// Jasności monitora, jeśli ma teraz włączony HDR.
 pub fn monitor(o: &IDXGIOutput1) -> Option<Light> {
     unsafe {
         let d = o.GetDesc().ok()?;
@@ -35,7 +33,6 @@ pub fn monitor(o: &IDXGIOutput1) -> Option<Light> {
     }
 }
 
-/// Jasność zwykłej bieli z ustawień Windows dla ekranu o danej nazwie.
 unsafe fn white(name: &[u16; 32]) -> Option<f32> {
     let (mut np, mut nm) = (0, 0);
     if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm) != ERROR_SUCCESS {
@@ -110,7 +107,6 @@ impl ToneMap {
         }
     }
 
-    /// Zwraca klatkę BGRA tej samej wielkości; ta sama tekstura służy kolejnym klatkom.
     pub fn apply(&mut self, dev: &ID3D11Device, ctx: &ID3D11DeviceContext, src: &ID3D11Texture2D, size: (u32, u32), l: &Light) -> Result<ID3D11Texture2D> {
         unsafe {
             if self.out.as_ref().is_none_or(|o| o.0 != size) {

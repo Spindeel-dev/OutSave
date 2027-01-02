@@ -29,20 +29,17 @@ pub enum Page {
     Settings,
 }
 
-/// Stan nagrywarki odczytany z drugiego procesu.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State {
     Off,
     Waiting,
     Recording,
     Paused,
-    /// Bufor powtórek wyłączony w ustawieniach.
     Disabled,
     Saving,
     Error,
 }
 
-/// Co otworzyć z biblioteki.
 pub enum Open {
     Watch(PathBuf),
     Edit(PathBuf),
@@ -50,7 +47,6 @@ pub enum Open {
     Montage(Vec<PathBuf>),
 }
 
-/// Dokąd chciał przejść użytkownik, gdy zatrzymały go niezapisane ustawienia.
 #[derive(Clone)]
 enum Go {
     Clips(Filter),
@@ -73,15 +69,12 @@ pub struct Window {
     pub share: Option<dialogs::Share>,
     live: status::Live,
     state: (State, String),
-    /// Czynność, dla której czekamy na nowy skrót.
     capture_key: Option<crate::config::Key>,
     autostart: (bool, bool),
     ask_leave: Option<Go>,
-    /// Gra, której własne ustawienia są otwarte: (klucz, nazwa).
     pub game: Option<(String, String)>,
     lists: settings::Lists,
     logo: egui::TextureHandle,
-    /// Rozmiar okna sprzed trybu małego okienka.
     small: Option<egui::Vec2>,
 }
 
@@ -91,7 +84,6 @@ pub fn run() -> eframe::Result {
             .with_title(sys::TITLE)
             .with_inner_size([1280.0, 800.0])
             .with_min_inner_size(MIN)
-            // Pasek tytułu rysujemy sami, razem ze stanem nagrywania.
             .with_decorations(false)
             .with_icon(app_icon()),
         ..Default::default()
@@ -100,11 +92,9 @@ pub fn run() -> eframe::Result {
 }
 const MIN: egui::Vec2 = vec2(1040.0, 660.0);
 
-/// Obraz PNG wbudowany w program.
 pub fn embedded(png: &[u8]) -> (usize, usize, Vec<u8>) {
     decode_png(png).expect("wbudowany obraz")
 }
-/// (szerokość, wysokość, RGBA)
 fn decode_png(b: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
     let mut r = png::Decoder::new(b).read_info().ok()?;
     let mut b = vec![0; r.output_buffer_size()];
@@ -142,7 +132,6 @@ fn logo(ctx: &egui::Context) -> egui::TextureHandle {
     ctx.load_texture("logo", ColorImage::from_rgba_unmultiplied([w, h], &rgba), o)
 }
 
-/// Kolor programu do nakładki w grze, w odcieniu czytelnym na ciemnym tle.
 pub fn accent_rgb(id: &str) -> [u8; 3] {
     let a = ACCENTS.iter().find(|a| a.0 == id).unwrap_or(&ACCENTS[0]);
     let c = if a.3 { a.2 } else { a.2.lerp_to_gamma(Color32::WHITE, 0.25) };
@@ -153,7 +142,6 @@ pub fn size_text(b: u64) -> String {
     let (v, u) = if b >= 1_000_000_000_000 { (b as f64 / 1e12, "TB") } else if b >= 1_000_000_000 { (b as f64 / 1e9, "GB") } else { (b as f64 / 1e6, "MB") };
     if v < 10.0 || u == "GB" && v < 100.0 { i18n::dec(format!("{v:.1} {u}")) } else { format!("{v:.0} {u}") }
 }
-/// "02:05", a od godziny "1:02:05".
 pub fn clock(s: f64) -> String {
     let s = s.max(0.0) as u64;
     if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{:02}:{:02}", s / 60, s % 60) }
@@ -222,7 +210,6 @@ impl Window {
         self.page = Page::Clips;
     }
 
-    /// Długość klipu w bieżącej grze; gra może mieć własną.
     fn clip_length(&self) -> String {
         let n = sys::telemetry().map_or(0, |t| t.seconds.load(std::sync::atomic::Ordering::Relaxed));
         crate::config::length_text(if n > 0 { n } else { self.saved.sekundy })
@@ -305,7 +292,6 @@ impl Window {
         }
     }
 
-    /// Górny pasek: wyszukiwarka, stan bufora, zapis klipu i przyciski okna.
     fn top(&mut self, ui: &mut Ui) {
         let full = ui.max_rect();
         Self::drag_window(ui, full);
@@ -343,7 +329,6 @@ impl Window {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
             ui.memory_mut(|m| m.request_focus(id));
         }
-        // Pisanie w wyszukiwarce zawsze prowadzi do listy klipów.
         if was != self.library.search && !self.library.search.is_empty() && (self.page != Page::Clips || self.watch.is_some() || self.editor.is_some() || self.montage.is_some()) {
             let f = if self.page == Page::Clips { self.library.filter.clone() } else { Filter::All };
             self.leave(Go::Clips(f));
@@ -357,7 +342,6 @@ impl Window {
             }
             return;
         }
-        // Jak w projekcie: ikona, nazwa i klawisz w ramce.
         let on = self.state.0 == State::Recording;
         let label = ui.painter().layout_no_wrap(t("Save clip").into(), strong(14.5), on_accent());
         let key = ui.painter().layout_no_wrap(self.saved.skrot.clone(), strong(12.0), on_accent());
@@ -381,7 +365,6 @@ impl Window {
         }
     }
 
-    /// Bez systemowej ramki brzegi do zmiany rozmiaru obsługujemy sami.
     fn edges(&self, ctx: &egui::Context) {
         use egui::{CursorIcon as C, ResizeDirection as D};
         if ctx.input(|i| i.viewport().maximized.unwrap_or(false) || i.viewport().fullscreen.unwrap_or(false)) {
@@ -538,7 +521,6 @@ impl Window {
         self.edges(ctx);
         let bare = |c| egui::Frame::new().fill(c);
 
-        // Pełny ekran i małe okienko pokazują sam film.
         if let Some(w) = self.watch.as_mut().filter(|w| w.mode != watch::Mode::Page) {
             egui::CentralPanel::default().frame(bare(Color32::BLACK)).show(ctx, |ui| w.only_video(ui));
             self.apply_mode(ctx);
@@ -598,7 +580,6 @@ impl Window {
         if (ctx.zoom_factor() - zoom).abs() > 0.001 && !ctx.input(|i| i.pointer.any_down()) {
             ctx.set_zoom_factor(zoom);
         }
-        // Mierniki dźwięku potrzebują płynności, reszta okna odświeża się co sekundę.
         let meters = self.page == Page::Settings && self.tab == Tab::Sound && self.recording_now();
         ctx.request_repaint_after(Duration::from_millis(if meters { 40 } else { 1000 }));
     }
@@ -637,7 +618,6 @@ impl Window {
         }
     }
 
-    /// Przełącza okno między stroną, pełnym ekranem i małym okienkiem na wierzchu.
     fn apply_mode(&mut self, ctx: &egui::Context) {
         let Some(w) = &mut self.watch else { return };
         let Some((from, to)) = w.mode_changed() else { return };
@@ -680,7 +660,6 @@ impl Window {
             if !open {
                 self.share = None;
             }
-            // Zapamiętany rozmiar pliku dla kanału. Okno jest otwarte tylko poza ustawieniami, więc `cfg` nie ma zmian.
             if before != self.saved.kanaly {
                 self.cfg.kanaly = self.saved.kanaly.clone();
                 let _ = self.saved.save(&sys::config_path());

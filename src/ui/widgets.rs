@@ -24,7 +24,6 @@ pub fn small(text: impl Into<String>) -> RichText {
     RichText::new(text).size(13.0).color(MUTED)
 }
 
-/// Wypełniona gwiazdka ulubionych.
 pub fn star(p: &egui::Painter, c: Pos2, r: f32, color: Color32) {
     let pt = |i: usize, r: f32| {
         let a = std::f32::consts::PI * (i as f32 / 5.0 - 0.5);
@@ -39,12 +38,10 @@ pub fn star(p: &egui::Painter, c: Pos2, r: f32, color: Color32) {
 pub enum Mark<'a> {
     Icon(&'a str),
     Image(&'a egui::TextureHandle),
-    /// Pierwsze litery gry, której ikony jeszcze nie znamy.
     Letters(&'a str),
 }
 
 pub fn letters(ui: &Ui, rect: Rect, name: &str) {
-    // Stały kolor z nazwy, żeby gry dało się odróżnić na pierwszy rzut oka.
     let h = name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
     let color: Color32 = egui::ecolor::Hsva::new((h % 360) as f32 / 360.0, 0.75, 0.2, 1.0).into();
     ui.painter().rect_filled(rect, rect.width() * 0.2, color);
@@ -77,7 +74,6 @@ pub enum Kind {
     Danger,
 }
 
-/// Przycisk z opcjonalną ikoną. `h` pasuje do miejsca: 37 w paskach, 42 w oknach dialogowych.
 pub fn button_h(ui: &mut Ui, h: f32, kind: Kind, i: &str, text: &str, enabled: bool) -> Response {
     let font = strong(14.5);
     let main = kind == Kind::Main;
@@ -118,14 +114,12 @@ pub fn secondary(ui: &mut Ui, i: &str, text: &str, enabled: bool) -> Response {
     button_h(ui, 37.0, Kind::Plain, i, text, enabled)
 }
 
-/// Kwadratowy przycisk z samą ikoną.
 pub fn icon_button(ui: &mut Ui, i: &str, hint: &str, enabled: bool) -> Response {
     let r = button_h(ui, 37.0, Kind::Plain, i, "", enabled);
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, hint));
     r.on_hover_text(hint)
 }
 
-/// Ikona bez ramki.
 pub fn ghost(ui: &mut Ui, i: &str, hint: &str, size: f32, color: Color32) -> Response {
     let (rect, r) = ui.allocate_exact_size(vec2(size + 12.0, size + 12.0), Sense::click());
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), hint));
@@ -135,7 +129,6 @@ pub fn ghost(ui: &mut Ui, i: &str, hint: &str, size: f32, color: Color32) -> Res
     r.on_hover_text(hint)
 }
 
-/// Pole wyboru z rozwijaną listą. Zwraca `true`, gdy coś wybrano.
 pub fn select<T: PartialEq + Clone>(ui: &mut Ui, w: f32, value: &mut T, options: &[(T, String)]) -> bool {
     let now = options.iter().find(|o| o.0 == *value).map_or("", |o| o.1.as_str()).to_string();
     let r = select_box(ui, w, "", &now);
@@ -155,7 +148,6 @@ pub fn select<T: PartialEq + Clone>(ui: &mut Ui, w: f32, value: &mut T, options:
     changed
 }
 
-/// Sama ramka pola wyboru, z ikoną po lewej.
 pub fn select_box(ui: &mut Ui, w: f32, i: &str, text: &str) -> Response {
     let (rect, r) = ui.allocate_exact_size(vec2(w, 35.0), if ui.is_enabled() { Sense::click() } else { Sense::hover() });
     r.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, ui.is_enabled(), text));
@@ -187,7 +179,6 @@ pub fn menu_item(ui: &mut Ui, i: &str, text: &str, color: Color32) -> Response {
     r
 }
 
-/// Rząd pól w jednej ramce, z których wybrane jest jedno. `w` 0 = na całą szerokość.
 pub fn segments<T: PartialEq + Copy>(ui: &mut Ui, id: &str, w: f32, value: &mut T, options: &[(T, &str)]) {
     let w = if w == 0.0 { ui.available_width() } else { w };
     let (rect, _) = ui.allocate_exact_size(vec2(w, 33.0), Sense::hover());
@@ -236,7 +227,6 @@ pub fn toggle(ui: &mut Ui, name: &str, on: &mut bool) -> bool {
     clicked
 }
 
-/// Suwak: tor, wypełnienie akcentem i biała gałka. Strzałki działają, gdy jest zaznaczony.
 pub fn slider(ui: &mut Ui, w: f32, value: &mut f32, range: std::ops::RangeInclusive<f32>) -> Response {
     let (a, b) = (*range.start(), *range.end());
     let (rect, mut r) = ui.allocate_exact_size(vec2(w, 26.0), if ui.is_enabled() { Sense::click_and_drag() } else { Sense::hover() });
@@ -278,7 +268,6 @@ pub fn bar(ui: &mut Ui, w: f32, h: f32, part: f32, color: Color32) {
     }
 }
 
-/// Panel z ramką.
 pub fn framed<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::new()
         .fill(panel())
@@ -293,7 +282,6 @@ pub fn framed<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
-/// Panel z nagłówkiem: ikona, nazwa i opcjonalny przełącznik całej sekcji.
 pub fn section(ui: &mut Ui, i: &str, name: &str, on: Option<&mut bool>, body: impl FnOnce(&mut Ui)) {
     framed(ui, |ui| {
         ui.horizontal(|ui| {
@@ -310,7 +298,6 @@ pub fn section(ui: &mut Ui, i: &str, name: &str, on: Option<&mut bool>, body: im
     });
 }
 
-/// Wiersz panelu: kreska u góry, nazwa po lewej, sterowanie po prawej.
 pub fn row<R>(ui: &mut Ui, name: &str, hint: &str, control: impl FnOnce(&mut Ui) -> R) -> R {
     let h = 49.0;
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
@@ -335,7 +322,6 @@ pub fn toggle_row(ui: &mut Ui, name: &str, hint: &str, on: &mut bool) -> bool {
     row(ui, name, hint, |ui| toggle(ui, name, on))
 }
 
-/// Głośność w procentach na suwaku.
 pub fn volume_row(ui: &mut Ui, name: &str, v: &mut f32, max: f32) -> bool {
     row(ui, name, "", |ui| {
         let w = (ui.available_width() - 190.0).clamp(90.0, 240.0);
@@ -347,12 +333,10 @@ pub fn volume_row(ui: &mut Ui, name: &str, v: &mut f32, max: f32) -> bool {
     })
 }
 
-/// Zakładki z ikonami i podkreśleniem.
 pub fn tabs<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str, &str)], fill: bool) {
     let full = ui.available_rect_before_wrap();
     let h = 45.0;
     let w: Vec<f32> = options.iter().map(|o| ui.painter().layout_no_wrap(o.2.into(), body(15.0), TEXT).size().x + 32.0).collect();
-    // Odstęp dopasowuje się do szerokości, żeby długie tłumaczenia też się zmieściły.
     let gap = if fill { 0.0 } else { ((full.width() - w.iter().sum::<f32>()) / options.len() as f32).clamp(14.0, 46.0) };
     let mut x = full.left();
     ui.allocate_exact_size(vec2(full.width(), h), Sense::hover());
@@ -381,7 +365,6 @@ fn c_soft() -> Color32 {
     TEXT.lerp_to_gamma(MUTED, 0.45)
 }
 
-/// Klawisze skrótu jako osobne kwadraty z plusami.
 pub fn keycaps(ui: &mut Ui, keys: &str) {
     let parts: Vec<&str> = keys.split('+').map(str::trim).collect();
     // Układ wiersza biegnie od prawej, więc rysujemy od ostatniego klawisza.
@@ -397,7 +380,6 @@ pub fn keycaps(ui: &mut Ui, keys: &str) {
     }
 }
 
-/// Okno dialogowe. Zwraca `true`, gdy trzeba je zamknąć (X, Esc, kliknięcie obok).
 pub fn dialog(ctx: &egui::Context, id: &str, w: f32, i: &str, head: &str, body: impl FnOnce(&mut Ui)) -> bool {
     let frame = egui::Frame::new().fill(panel()).corner_radius(14.0).inner_margin(egui::Margin::symmetric(28, 20)).stroke(line(1.0, EDGE));
     let mut x = false;
@@ -420,7 +402,6 @@ pub fn dialog(ctx: &egui::Context, id: &str, w: f32, i: &str, head: &str, body: 
     x || m.should_close()
 }
 
-/// Pytanie z dwoma przyciskami: `Some(true)` = zgoda, `Some(false)` = rezygnacja.
 pub fn ask(ctx: &egui::Context, id: &str, head: &str, text: &str, yes: &str, no: &str, kind: Kind) -> Option<bool> {
     let mut out = None;
     let closed = dialog(ctx, id, 430.0, "", head, |ui| {

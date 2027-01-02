@@ -1,4 +1,3 @@
-//! Okna eksportu i udostępniania.
 use super::{clock, editor::ExportJob, library::{tag, About}, size_text, style::*, sys, widgets::*};
 use crate::{codec::Codec, config::{safe_name, Channel}, edit::{self, Loaded}, export::Plan, i18n::{t, tf}, send};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, Layout, Rect, RichText, Sense, StrokeKind, TextureHandle, Ui};
@@ -8,7 +7,6 @@ use std::{
     sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, Arc, Mutex},
 };
 
-/// Kodowanie w tle z postępem i przerwaniem.
 pub struct Work {
     done: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
@@ -20,7 +18,6 @@ impl Work {
         let file = to.clone();
         Work::run(ctx, to, move |p| sys::export(l, &plan, &file, p))
     }
-    /// Dowolna praca z postępem; `f` dostaje funkcję, która zwraca `false` po przerwaniu.
     pub fn run(ctx: &egui::Context, to: PathBuf, f: impl FnOnce(&(dyn Fn(f32) -> bool + Sync)) -> Result<(), String> + Send + 'static) -> Work {
         let w = Work { done: Default::default(), stop: Default::default(), result: Default::default(), to };
         let (d, s, r, ctx) = (w.done.clone(), w.stop.clone(), w.result.clone(), ctx.clone());
@@ -46,9 +43,7 @@ impl Drop for Work {
     }
 }
 
-/// Zmniejszenie pliku, jeśli trzeba, i wysłanie go na kanał.
 struct Sending {
-    /// Promile; zmniejszanie liczone od zera, wysyłka od 1000.
     done: Arc<AtomicU32>,
     small: bool,
     stop: Arc<AtomicBool>,
@@ -79,7 +74,6 @@ impl Sending {
         });
         w
     }
-    /// (czy jeszcze zmniejsza, postęp)
     fn now(&self) -> (bool, f32) {
         let d = self.done.load(Relaxed);
         (self.small && d < 1000, (d % 1000) as f32 / 1000.0)
@@ -95,7 +89,6 @@ fn percent(p: f32) -> String {
     format!("{:.0}", p * 100.0)
 }
 
-/// Rozmiary plików przyjmowane przez serwery Discorda.
 pub fn limits() -> Vec<(u32, String)> {
     send::LIMITS.iter().map(|&m| {
         let n = m.to_string();
@@ -112,7 +105,6 @@ fn picture(ui: &mut Ui, size: egui::Vec2, tex: Option<&TextureHandle>, time: f64
     ui.painter().rect_filled(r, 9.0, Color32::BLACK);
     if let Some(t) = tex {
         let s = t.size_vec2();
-        // Wycinamy środek obrazu do kadru, a potem wpasowujemy go w ramkę.
         let want = aspect.map_or(s.x / s.y, |a| a.0 as f32 / a.1 as f32);
         let uv = if s.x / s.y > want { vec2(want * s.y / s.x, 1.0) } else { vec2(1.0, s.x / s.y / want) };
         let k = (size.x / want).min(size.y);
@@ -155,7 +147,6 @@ impl Export {
         Export { job, about, to, work: None }
     }
 
-    /// Zwraca `false`, gdy okno trzeba zamknąć.
     pub fn show(&mut self, ctx: &egui::Context) -> bool {
         let mut open = true;
         let closed = dialog(ctx, "export", 842.0, icon::DOWNLOAD_SIMPLE, t("Export clip"), |ui| {
@@ -225,7 +216,6 @@ impl Export {
                 }
             }
         });
-        // Kliknięcie obok nie przerywa trwającego eksportu.
         let running = self.work.as_ref().is_some_and(|w| w.result.lock().unwrap().is_none());
         open && (!closed || running)
     }
@@ -375,14 +365,11 @@ fn size_rate(b: u32) -> String {
 pub struct Share {
     pub path: PathBuf,
     discord: bool,
-    /// Wybrany kanał, wiadomość i trwająca wysyłka.
     channel: usize,
     text: String,
     sending: Option<Sending>,
     sent: Option<Result<Option<String>, String>>,
-    /// Użytkownik chce dodać kanał w ustawieniach.
     pub settings: bool,
-    /// 0 = bez zmniejszania, inaczej MB.
     limit: u64,
     loaded: Option<Result<Arc<Loaded>, String>>,
     work: Option<Work>,

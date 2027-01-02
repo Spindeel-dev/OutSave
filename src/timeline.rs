@@ -11,7 +11,6 @@ const SLACK: i64 = SAMPLE_RATE as i64 * 30 / 1000;
 
 pub struct Timeline {
     t0: i64,
-    /// Liczba ramek stereo dodanych od `t0`.
     written: i64,
     pub fifo: VecDeque<[i16; 2]>,
 }
@@ -44,7 +43,6 @@ impl Timeline {
         self.written += frames.len() as i64;
     }
 
-    /// Dopełnia ciszą do chwili `time`, jeśli źródło milczy.
     pub fn fill_to(&mut self, time: i64) {
         self.silence(self.index(time) - self.written);
     }
@@ -63,9 +61,9 @@ mod tests {
     #[test]
     fn gap_becomes_silence_and_jitter_is_ignored() {
         let mut t = Timeline::new(0);
-        let block = [[5i16, 5]; 480]; // 10 ms
+        let block = [[5i16, 5]; 480];
         t.push(0, &block);
-        t.push(12 * MS, &block); // 2 ms drgania: bez zmian
+        t.push(12 * MS, &block);
         assert_eq!(t.fifo.len(), 960);
         t.push(1000 * MS, &block);
         assert_eq!(t.fifo.len(), 48_480);
@@ -75,7 +73,6 @@ mod tests {
 
     #[test]
     fn long_drift_stays_bounded() {
-        // Karta dźwiękowa 0,1% za szybka przez godzinę.
         let mut t = Timeline::new(0);
         let block = [[1i16, 1]; 480];
         for i in 0..360_000i64 {

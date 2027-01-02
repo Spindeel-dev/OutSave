@@ -1,4 +1,3 @@
-//! Wątek, który utrzymuje status na Discordzie, dopóki działa nagrywarka.
 use super::{log, shell::own_telemetry};
 use crate::discord::{self, Activity, BAD_ID, CONNECTED, OFF, SEARCHING};
 use std::{fs::{File, OpenOptions}, sync::{atomic::Ordering::Relaxed, mpsc::{self, RecvTimeoutError}}, time::Duration};
@@ -19,7 +18,6 @@ pub struct Presence {
 }
 
 impl Presence {
-    /// `id` pusty = wyłączone. Wątek powstaje dopiero, gdy jest potrzebny.
     pub fn set(&mut self, id: &str, activity: Option<Activity>) {
         if id.is_empty() {
             // Zamknięcie kanału kończy wątek, a z nim połączenie i status.
@@ -87,7 +85,6 @@ fn work(rx: mpsc::Receiver<Want>) {
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => break,
         };
-        // Szybkie zmiany łączymy w jedną, żeby zmieścić się w limicie.
         std::thread::sleep(Duration::from_millis(if pipe.is_some() { 4000 } else { 0 }));
         while let Ok(w) = rx.try_recv() {
             next = w;

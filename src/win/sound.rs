@@ -1,4 +1,3 @@
-//! Dźwięk klipu: dekoder AAC, miksowanie ścieżek i odtwarzanie w edytorze.
 use super::{log, shell::thread_init};
 use crate::{edit::Loaded, stretch::Stretch, AAC_FRAME, SAMPLE_RATE, TICKS_PER_SEC};
 use anyhow::{Context, Result};
@@ -50,7 +49,6 @@ impl Decoder {
         Ok(Decoder { mft, out, buf, channels: 2 })
     }
 
-    /// `at`: numer pierwszej próbki pakietu, liczony od początku pliku.
     unsafe fn feed(&mut self, data: &[u8], at: i64, out: &mut dyn FnMut(i64, &[Frame])) -> Result<()> {
         let b = MFCreateMemoryBuffer(data.len() as u32)?;
         let mut p = std::ptr::null_mut();
@@ -100,13 +98,11 @@ impl Decoder {
     }
 }
 
-/// Jedna ścieżka jako ciągły dźwięk z możliwością przewijania. Czas 0 = widoczny początek klipu.
 pub struct Reader {
     l: Arc<Loaded>,
     track: usize,
     dec: Decoder,
     next: usize,
-    /// Próbki od pozycji `at`.
     fifo: VecDeque<Frame>,
     at: i64,
 }
@@ -135,7 +131,6 @@ impl Reader {
         unsafe { self.dec.flush() }
     }
 
-    /// Dopisuje do `out` kolejne `n` próbek; poza ścieżką jest cisza.
     pub fn take(&mut self, n: usize, out: &mut Vec<Frame>) -> Result<()> {
         let l = self.l.clone();
         let packets = &l.clip.audio[self.track];
@@ -170,7 +165,6 @@ impl Reader {
     }
 }
 
-/// Kilka ścieżek zmiksowanych z własną głośnością.
 pub struct Mixer {
     readers: Vec<Reader>,
     tmp: Vec<Frame>,
@@ -198,7 +192,6 @@ impl Mixer {
     }
 }
 
-/// Fale na oś czasu: `each(ścieżka, numer słupka, szczyt 0-1)`; `false` przerywa.
 pub fn peaks(l: Arc<Loaded>, tracks: &[usize], n: usize, mut each: impl FnMut(usize, usize, f32) -> bool) {
     let r = (|| -> Result<()> {
         unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL)? };
@@ -237,18 +230,15 @@ pub const PCM: WAVEFORMATEX = WAVEFORMATEX {
 
 #[derive(Default)]
 struct Shared {
-    /// (skąd, tempo); licznik `turn` zmienia się przy każdym starcie i przewinięciu.
     play: Option<(f64, f64)>,
     turn: u64,
     gains: Vec<f32>,
     volume: f32,
-    /// Usłyszana pozycja dla danego `turn`.
     heard: Option<(u64, f64)>,
     failed: bool,
     quit: bool,
 }
 
-/// Odtwarzanie na domyślnych głośnikach, z zegarem do dosuwania obrazu.
 pub struct Output {
     link: Arc<(Mutex<Shared>, Condvar)>,
 }
@@ -287,7 +277,6 @@ impl Output {
     pub fn volume(&self, v: f32) {
         self.tell(|s| s.volume = v);
     }
-    /// Pozycja w klipie, którą właśnie słychać.
     pub fn heard(&self) -> Option<f64> {
         let s = self.link.0.lock().unwrap();
         s.heard.filter(|h| h.0 == s.turn && !s.failed).map(|h| h.1)

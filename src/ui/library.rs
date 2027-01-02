@@ -1,4 +1,3 @@
-//! Biblioteka: karty i lista klipów. Czytanie folderu i miniatur odbywa się w osobnym wątku.
 use super::{clock, size_text, status, style::*, sys, widgets::*, Open};
 use crate::i18n::{self, t, tf};
 use crate::{config::safe_name, mp4, store};
@@ -14,11 +13,9 @@ use std::{
 #[derive(Clone, PartialEq)]
 struct Clip {
     path: PathBuf,
-    /// Tytuł nadany przez użytkownika; pusty przy automatycznej nazwie pliku.
     name: String,
     game: String,
     screen: bool,
-    /// Czas lokalny [rok, miesiąc, dzień, godzina, minuta].
     at: [u16; 5],
     bytes: u64,
     seconds: f64,
@@ -40,7 +37,6 @@ impl Clip {
     }
 }
 
-/// Opis klipu dla innych stron.
 #[derive(Clone)]
 pub struct About {
     pub title: String,
@@ -59,7 +55,6 @@ pub enum Filter {
     Game(String),
 }
 
-/// Liczby do menu bocznego.
 #[derive(Default)]
 pub struct Counts {
     pub games: Vec<(String, usize)>,
@@ -82,9 +77,7 @@ const SORTS: [(Sort, &str); 4] = [(Sort::Newest, "Newest"), (Sort::Oldest, "Olde
 
 #[derive(Clone, Copy, PartialEq, Default)]
 struct Narrow {
-    /// 0 = wszystko, inaczej tyle ostatnich dni.
     days: u32,
-    /// 0 = wszystko, 1 = do minuty, 2 = 1-5 min, 3 = dłuższe.
     length: u32,
 }
 
@@ -99,7 +92,6 @@ enum Action {
     Star,
     Delete,
     Select,
-    /// Od ostatnio zaznaczonego do tego.
     Range,
 }
 
@@ -108,7 +100,6 @@ type Scan = (Vec<Clip>, u64);
 pub struct Library {
     jobs: mpsc::Sender<Job>,
     scanned: Option<Instant>,
-    /// Klipy i bajty w koszu.
     clips: Arc<Mutex<Option<Scan>>>,
     images: Arc<Mutex<Vec<(PathBuf, Option<ColorImage>)>>>,
     thumbs: HashMap<PathBuf, Option<TextureHandle>>,
@@ -121,11 +112,8 @@ pub struct Library {
     narrow: Narrow,
     list: bool,
     selected: BTreeSet<PathBuf>,
-    /// Tryb zaznaczania; kliknięcie zaznacza zamiast otwierać.
     picking: bool,
-    /// Ostatnio zaznaczony, początek zakresu dla Shift.
     anchor: Option<PathBuf>,
-    /// Otworzyć montaż z zaznaczonych klipów.
     montage: bool,
     deleting: Vec<PathBuf>,
     renaming: Option<(PathBuf, String)>,
@@ -145,7 +133,6 @@ fn stamp(stem: &str) -> Option<(&str, [u16; 5], &str)> {
     Some((&stem[..i], at, r[19..].trim()))
 }
 
-/// (gra, tytuł użytkownika albo pusty, czas) z podfolderu i nazwy pliku.
 fn describe(folder: &str, stem: &str, modified: SystemTime) -> (String, String, [u16; 5]) {
     match stamp(stem) {
         Some((game, at, extra)) => {
@@ -277,7 +264,6 @@ impl Library {
         Counts { games, bytes: v.iter().map(|c| c.bytes).sum::<u64>() + trash }
     }
 
-    /// Klipy po filtrach, w wybranej kolejności.
     fn shown(&self) -> Vec<Clip> {
         let q = self.search.trim().to_lowercase();
         let now = SystemTime::now();
@@ -312,7 +298,6 @@ impl Library {
         v
     }
 
-    /// Najnowszy klip, do podglądu w ustawieniach.
     pub fn newest(&self) -> Option<PathBuf> {
         self.clips.lock().unwrap().iter().flat_map(|s| &s.0).filter(|c| !c.screen).max_by_key(|c| c.modified).map(|c| c.path.clone())
     }
@@ -327,7 +312,6 @@ impl Library {
         Some(About { title: c.title(), game: c.game.clone(), bytes: c.bytes, seconds: c.seconds, height: c.height })
     }
 
-    /// Wszystkie klipy i nagrania, od najnowszego.
     pub fn all(&self) -> Vec<(PathBuf, About)> {
         let g = self.clips.lock().unwrap();
         let mut v: Vec<&Clip> = g.iter().flat_map(|s| &s.0).collect();
@@ -344,7 +328,6 @@ impl Library {
         None
     }
 
-    /// Ikona gry; nieznaną sprawdzamy ponownie co 10 s, bo pojawia się po pierwszym uruchomieniu gry.
     pub fn icon(&mut self, ctx: &egui::Context, game: &str) -> Option<TextureHandle> {
         if self.icons.get(game).is_none_or(|(t, at)| t.is_none() && at.elapsed() > Duration::from_secs(10)) {
             let o = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
@@ -371,7 +354,6 @@ impl Library {
         self.select_bar(ui, &shown);
         self.info_line(ui);
         if std::mem::take(&mut self.montage) {
-            // Od najstarszego, czyli w kolejności, w jakiej się wydarzyły.
             let mut v: Vec<&Clip> = shown.iter().filter(|c| self.selected.contains(&c.path)).collect();
             v.sort_by_key(|c| c.modified);
             let v = v.into_iter().map(|c| c.path.clone()).collect();
@@ -461,7 +443,6 @@ impl Library {
         });
     }
 
-    /// Siatka albo lista, w jednej ramce.
     fn view_switch(&mut self, ui: &mut Ui) {
         let (rect, _) = ui.allocate_exact_size(vec2(83.0, 35.0), Sense::hover());
         ui.painter().rect_stroke(rect, 7.0, line(1.0, EDGE), StrokeKind::Inside);
@@ -509,7 +490,6 @@ impl Library {
         self.anchor = None;
     }
 
-    /// Ctrl+A, Delete i Esc.
     fn select_keys(&mut self, ui: &Ui, shown: &[Clip]) {
         if ui.memory(|m| m.focused().is_some()) || !self.deleting.is_empty() || self.renaming.is_some() {
             return;
@@ -583,7 +563,6 @@ impl Library {
         ui.add_space(4.0);
     }
 
-    /// Karty; rysowane są tylko te, które widać.
     fn grid(&mut self, ui: &mut Ui, shown: &[Clip]) -> Option<(Clip, Action)> {
         let gap = 16.0;
         let full = ui.available_width();
@@ -614,7 +593,6 @@ impl Library {
         r.clicked().then(|| if m.shift { Action::Range } else if self.choosing() || m.command { Action::Select } else { Action::Open })
     }
 
-    /// Pole wyboru na miniaturze; widać je pod kursorem i zawsze w trakcie zaznaczania.
     fn check(&self, ui: &mut Ui, pic: Rect, c: &Clip, over: bool) -> Option<Action> {
         let on = self.selected.contains(&c.path);
         if !on && !over && !self.choosing() {
@@ -649,7 +627,6 @@ impl Library {
             ui.painter().text(pic.center(), Align2::CENTER_CENTER, icon::FILM_STRIP, body(34.0), EDGE);
         }
         if c.screen {
-            // Obok pola wyboru, gdy jest widoczne.
             let x = if over || picked || self.choosing() { 40.0 } else { 8.0 };
             tag(ui, pic.min + vec2(x, 8.0), Align2::LEFT_TOP, &format!("{}  {}p", icon::MONITOR, c.height));
         }
@@ -725,9 +702,8 @@ impl Library {
     fn rows(&mut self, ui: &mut Ui, shown: &[Clip]) -> Option<(Clip, Action)> {
         let h = 64.0;
         let full = ui.available_width();
-        // Kolumny od prawej: menu, rozmiar, długość, dodano, gra.
         let cols = [full - 44.0, full - 134.0, full - 224.0, full - 364.0, if full < 900.0 { full - 364.0 } else { full - 540.0 }];
-        let wide = full >= 900.0; // w wąskim oknie nazwa jest ważniejsza niż gra
+        let wide = full >= 900.0;
         let (head, _) = ui.allocate_exact_size(vec2(full, 30.0), Sense::hover());
         for (x, label) in [(118.0, t("Name")), (cols[4], t("Game")), (cols[3], t("Added")), (cols[2], t("Length")), (cols[1], t("Size"))] {
             if !wide && label == t("Game") {
@@ -869,7 +845,6 @@ impl Library {
     }
 }
 
-/// Pole nazwy; `true` po wciśnięciu Enter.
 pub fn name_field(ui: &mut Ui, text: &mut String, w: f32) -> bool {
     let e = ui.add(egui::TextEdit::singleline(text).margin(egui::Margin::symmetric(12, 9)).desired_width(w - 24.0));
     if !ui.memory(|m| m.focused().is_some()) {
@@ -878,7 +853,6 @@ pub fn name_field(ui: &mut Ui, text: &mut String, w: f32) -> bool {
     e.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 
-/// "Nagraj ekran", a w trakcie nagrania zatrzymanie i pauza.
 fn record_button(ui: &mut Ui) {
     let off = sys::state().0 == super::State::Off;
     match status::recording() {
@@ -899,7 +873,6 @@ fn record_button(ui: &mut Ui) {
     }
 }
 
-/// Trójkąt odtwarzania z lekko przesuniętym środkiem, żeby wyglądał na wyśrodkowany.
 pub fn play_mark(p: &egui::Painter, c: egui::Pos2, r: f32, color: Color32) {
     let c = c + vec2(r * 0.18, 0.0);
     let pts = vec![c + vec2(-r * 0.7, -r), c + vec2(r, 0.0), c + vec2(-r * 0.7, r)];

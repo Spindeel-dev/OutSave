@@ -1,5 +1,3 @@
-//! Wysyłanie klipu na kanał Discorda przez webhook: adresy, treść i odpowiedzi.
-//! Samo połączenie jest w `win::http`.
 use crate::i18n::{t, tf};
 use serde_json::{json, Value};
 
@@ -8,13 +6,11 @@ pub const API: &str = match option_env!("OUTSAVE_DISCORD") {
     Some(s) => s,
     None => "https://discord.com/api/v10/webhooks/",
 };
-/// Limity plików w MB; zależą od serwera Discorda. Pierwszy przechodzi wszędzie.
 pub const LIMITS: [u32; 4] = [10, 20, 50, 100];
 /// Discord przyjmuje najwyżej 2000 znaków wiadomości i 100 znaków nazwy pliku.
 pub const TEXT: usize = 2000;
 const NAME: usize = 90;
 
-/// "numer/klucz" z wklejonego adresu webhooka albo z tego, co już tak wygląda.
 pub fn parse(s: &str) -> Option<String> {
     let s = s.trim();
     let s = match s.split_once("://") {
@@ -38,7 +34,6 @@ fn short(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// Początek i koniec wysyłki; między nimi idzie plik.
 pub fn form(boundary: &str, file: &str, text: &str) -> (Vec<u8>, Vec<u8>) {
     let file = format!("{}.mp4", short(&crate::config::safe_name(file), NAME));
     // Bez wzmianek: "@everyone" w opisie nie może nikogo powiadomić.
@@ -50,14 +45,12 @@ pub fn form(boundary: &str, file: &str, text: &str) -> (Vec<u8>, Vec<u8>) {
     (head.into_bytes(), format!("\r\n--{boundary}--\r\n").into_bytes())
 }
 
-/// Kanał z odpowiedzi na GET: (nazwa webhooka, numer serwera).
 pub fn about(body: &[u8]) -> Option<(String, String)> {
     let v: Value = serde_json::from_slice(body).ok()?;
     v["id"].as_str()?;
     Some((v["name"].as_str().unwrap_or("").into(), v["guild_id"].as_str().unwrap_or("").into()))
 }
 
-/// Link do wysłanej wiadomości.
 pub fn link(guild: &str, body: &[u8]) -> Option<String> {
     let v: Value = serde_json::from_slice(body).ok()?;
     let id = |s: &str| crate::discord::valid_id(s).then(|| s.to_string());

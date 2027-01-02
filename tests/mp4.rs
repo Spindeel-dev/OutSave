@@ -8,7 +8,6 @@ fn mux_real_streams() {
     let a = std::fs::read(format!("{dir}/a.aac")).unwrap();
     let mut r = Ring::new(10, 2);
     (r.width, r.height) = (1280, 720);
-    // Każda klatka zaczyna się od AUD (x264 aud=1).
     let mut cuts: Vec<usize> = h.windows(5).enumerate().filter(|(_, w)| w[..4] == [0, 0, 0, 1] && w[4] == 9).map(|(i, _)| i).collect();
     cuts.push(h.len());
     let base = 123_456_789_000;
@@ -36,7 +35,6 @@ fn mux_real_streams() {
     assert!((10.0..11.1).contains(&d) && h == 720, "{d} {h}");
     assert_eq!(n, std::fs::metadata(format!("{dir}/out.mp4")).unwrap().len());
 
-    // Wczytanie i zapis bez zmian daje ten sam plik, a cięcie zaczyna się dokładnie tam, gdzie trzeba.
     let path = std::path::PathBuf::from(format!("{dir}/out.mp4"));
     let l = outsave::edit::load(&path).unwrap();
     assert_eq!(l.names, ["Miks", "Gra"]);
@@ -47,7 +45,6 @@ fn mux_real_streams() {
     assert!((cut.seconds() - 3.5).abs() < 0.05, "{}", cut.seconds());
     let _ = std::fs::remove_file(format!("{dir}/cut.mp4"));
     outsave::edit::save(&cut, &["Miks"], format!("{dir}/cut.mp4").as_ref()).unwrap();
-    // Cięcie już przyciętego pliku.
     let l2 = outsave::edit::load(format!("{dir}/cut.mp4").as_ref()).unwrap();
     let cut2 = l2.cut(1.25, 2.0, &[0]).unwrap();
     let _ = std::fs::remove_file(format!("{dir}/cut2.mp4"));

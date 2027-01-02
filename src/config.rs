@@ -4,11 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const VERSION: u32 = 5;
-/// Długości do wyboru w oknie programu.
 pub const LENGTHS: [(u32, &str); 7] =
     [(15, "15 s"), (30, "30 s"), (60, "1 min"), (120, "2 min"), (300, "5 min"), (600, "10 min"), (1200, "20 min")];
 
-/// Czynności ze skrótem klawiszowym. Numer to też identyfikator w RegisterHotKey (+1).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Key {
     Save,
@@ -30,7 +28,6 @@ impl Key {
     }
 }
 
-/// Kiedy usuwać najstarsze klipy.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum Clean {
@@ -63,7 +60,6 @@ impl Quality {
         (Quality::Wysoka, "High"),
         (Quality::Najwyzsza, "Highest"),
     ];
-    /// Mb/s dla 1080p60.
     fn base(self) -> f64 {
         match self {
             Quality::Niska => 6.0,
@@ -74,7 +70,6 @@ impl Quality {
     }
 }
 
-/// Ustawienia jednej gry; `None` = jak w ogólnych.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct ForGame {
@@ -88,14 +83,12 @@ pub struct ForGame {
     pub bitrate_mbps: Option<u32>,
 }
 
-/// Kanał Discorda, na który można wysłać klip.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Channel {
     pub nazwa: String,
     /// "numer/klucz" webhooka. Kto go zna, może pisać na kanale, więc nie trafia do dziennika.
     pub adres: String,
-    /// Największy plik, MB.
     #[serde(default = "small")]
     pub limit: u32,
 }
@@ -115,9 +108,7 @@ pub struct Config {
     /// 0 = według `jakosc`.
     pub bitrate_mbps: u32,
     pub kursor: bool,
-    /// Nagrywaj zawsze, także pulpit.
     pub zawsze: bool,
-    /// Identyfikatory z `games::GAMES`.
     pub gry: Vec<String>,
     /// Początki nazw plików .exe dodanych przez użytkownika.
     pub inne_gry: Vec<String>,
@@ -128,15 +119,11 @@ pub struct Config {
     pub dzwiek_po_zapisie: bool,
     pub skrot: String,
     pub folder: String,
-    /// Kod z `i18n::LANGS`.
     pub jezyk: String,
     pub akcent: String,
-    /// Wielkość okna w procentach.
     pub skala: u32,
-    /// "ciemny" albo "czarny".
     pub motyw: String,
 
-    /// Bufor powtórek. Wyłączony: tylko nagrania ekranu na żądanie.
     pub bufor: bool,
     pub kodek: Codec,
     /// Nazwa kodera; pusta = najlepszy na karcie, "cpu" = procesor.
@@ -166,24 +153,18 @@ pub struct Config {
     pub licznik_fps: bool,
     pub powiadomienie_klip: bool,
     pub powiadomienie_dysk: bool,
-    /// Autostart bez okna.
     pub start_w_tle: bool,
-    /// Zamknięcie okna zostawia nagrywarkę przy zegarze.
     pub do_zasobnika: bool,
 
-    /// Status na profilu Discorda; `discord_id` tylko bez wbudowanego numeru aplikacji.
     pub profil_discord: bool,
     pub profil_gra: bool,
     pub profil_link: bool,
     pub discord_id: String,
 
-    /// Serwer FiveM może poprosić o zapis klipu.
     pub fivem: bool,
-    /// Klipy z rund w CS2, od tylu zabójstw.
     pub cs2: bool,
     pub cs2_od: u32,
 
-    /// Sprawdzanie GitHuba i instalowanie nowych wersji bez pytania.
     pub aktualizacje: bool,
 
     pub grupuj: bool,
@@ -194,7 +175,6 @@ pub struct Config {
 
     // Tabele muszą być na końcu pliku.
     pub kanaly: Vec<Channel>,
-    /// Klucz jak w `find_game`.
     pub osobne: BTreeMap<String, ForGame>,
 }
 
@@ -270,7 +250,6 @@ impl Default for Config {
     }
 }
 
-/// Własny skrót zapisu ma pierwszeństwo przed nowymi skrótami domyślnymi.
 fn free_keys(t: &mut toml::Table, key: &str) {
     let d = Config::default();
     for k in Key::ALL.into_iter().skip(1).filter(|k| same_key(d.key(*k), key)) {
@@ -369,12 +348,10 @@ impl Config {
             Key::Library => &mut self.skrot_biblioteka,
         }
     }
-    /// Czynność, która już używa tego skrótu.
     pub fn key_taken(&self, by: Key, key: &str) -> Option<Key> {
         Key::ALL.into_iter().find(|k| *k != by && same_key(self.key(*k), key))
     }
 
-    /// Numer aplikacji Discorda, jeśli status ma być pokazywany; inaczej pusty.
     pub fn discord_app(&self) -> &str {
         let id = if discord::APP_ID.is_empty() { self.discord_id.trim() } else { discord::APP_ID };
         if self.profil_discord && discord::valid_id(id) { id } else { "" }
@@ -443,7 +420,6 @@ impl Config {
         Ok(())
     }
 
-    /// Ustawienia, z którymi nagrywamy daną grę.
     pub fn for_game(&self, key: &str) -> Config {
         let mut c = self.clone();
         if let Some(g) = self.osobne.get(key) {
@@ -474,7 +450,6 @@ impl Config {
         Ok(())
     }
 
-    /// Bitrate w b/s. Rośnie wolniej niż liczba pikseli, bo większy obraz lepiej się kompresuje.
     pub fn bitrate(&self, w: u32, h: u32) -> u32 {
         if self.bitrate_mbps > 0 {
             return self.bitrate_mbps * 1_000_000;
@@ -483,7 +458,6 @@ impl Config {
         ((self.jakosc.base() * ratio.powf(0.75)).clamp(2.0, 120.0) * 1e6) as u32
     }
 
-    /// Największy rozmiar pełnego klipu w bajtach (obraz + dźwięk).
     pub fn clip_bytes(&self, w: u32, h: u32) -> u64 {
         let tracks = self.tracks().len() as u64;
         self.sekundy as u64 * (self.bitrate(w, h) as u64 / 8 + tracks * 24_000)
@@ -493,9 +467,7 @@ impl Config {
         length_text(self.sekundy)
     }
 
-    /// Czy zmiana wymaga ponownego uruchomienia nagrywania (i wyczyszczenia bufora).
     pub fn needs_restart(&self, new: &Config) -> bool {
-        // Zostaje to, co widzi silnik; reszta działa bez przerywania bufora.
         let key = |c: &Config| Config {
             zawsze: c.zawsze,
             bufor: c.bufor,
@@ -524,7 +496,6 @@ impl Config {
         key(self) != key(new)
     }
 
-    /// (klucz ustawień, nazwa), jeśli okno należy do gry włączonej w ustawieniach.
     pub fn find_game(&self, exe: &str, class: &str, title: &str) -> Option<(String, String)> {
         if let Some(g) = games::identify(exe, class, title).filter(|g| self.gry.iter().any(|x| x == g.id)) {
             return Some((g.id.into(), g.name.into()));
@@ -601,7 +572,6 @@ fn key_code(k: &str) -> Option<u32> {
     })
 }
 
-/// Rozmiar nagrania: parzysty, nie wyższy niż limit, z zachowaniem proporcji.
 pub fn output_size(w: u32, h: u32, max_h: u32) -> (u32, u32) {
     if max_h == 0 || h <= max_h {
         return (w & !1, h & !1);
@@ -610,7 +580,6 @@ pub fn output_size(w: u32, h: u32, max_h: u32) -> (u32, u32) {
     ((nw as u32 + 1) & !1, max_h & !1)
 }
 
-/// Nazwa bez znaków zakazanych w Windows.
 pub fn safe_name(s: &str) -> String {
     let t: String = s.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
     let t = t.trim_matches([' ', '.']).to_string();

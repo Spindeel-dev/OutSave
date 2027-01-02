@@ -5,7 +5,6 @@ use outsave::{codec::{self, Codec, ParamSets}, edit, mp4, ring::{Clip, Packet}, 
 fn real_streams() {
     let Ok(dir) = std::env::var("OUTSAVE_OUT") else { return };
     for (c, name) in [(Codec::Hevc, "hevc"), (Codec::Av1, "av1")] {
-        // Kolejne jednostki: 4 bajty długości i dane.
         let raw = std::fs::read(format!("{dir}/{name}.units")).unwrap();
         let mut params = ParamSets::new(c);
         let (mut d, mut video) = (&raw[..], vec![]);
@@ -29,7 +28,6 @@ fn real_streams() {
         let mut again = vec![];
         mp4::write(&mut again, &l.clip, &[], 0).unwrap();
         assert_eq!(again.len() as u64, std::fs::metadata(&path).unwrap().len());
-        // Wycinek od środka i strumień dla dekodera.
         let cut = format!("{dir}/{name}-cut.mp4");
         let _ = std::fs::remove_file(&cut);
         edit::save(&l.cut(2.5, 4.0, &[]).unwrap(), &[], cut.as_ref()).unwrap();

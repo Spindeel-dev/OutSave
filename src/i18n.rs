@@ -1,9 +1,7 @@
-//! Języki programu. Tekst w kodzie jest angielski i służy jako klucz do tabeli.
 use std::{collections::HashMap, sync::{atomic::{AtomicUsize, Ordering::Relaxed}, OnceLock}};
 
 include!("i18n_table.rs");
 
-/// (kod w ustawieniach, nazwa we własnym języku); angielski jest główny.
 pub const LANGS: [(&str, &str); 5] = [("en", "English"), ("sv", "Svenska"), ("de", "Deutsch"), ("es", "Español"), ("pl", "Polski")];
 static LANG: AtomicUsize = AtomicUsize::new(0);
 
@@ -21,7 +19,6 @@ pub fn t(key: &'static str) -> &'static str {
     found.map_or_else(|| key.split('|').next().unwrap_or(key), |v| v[l - 1])
 }
 
-/// Tekst z wartościami w miejscach {0}, {1}...
 pub fn tf(key: &'static str, args: &[String]) -> String {
     let text = t(key);
     let mut out = String::with_capacity(text.len() + 32);
@@ -35,7 +32,6 @@ pub fn tf(key: &'static str, args: &[String]) -> String {
     out + rest
 }
 
-/// Przecinek zamiast kropki tam, gdzie tak się pisze liczby.
 pub fn dec(n: String) -> String {
     if code() == "en" { n } else { n.replace('.', ",") }
 }
@@ -55,7 +51,6 @@ pub fn clips(n: usize) -> String {
     format!("{n} {w}")
 }
 
-/// Dzień i miesiąc, z rokiem tylko gdy jest inny niż bieżący.
 pub fn date(day: u16, month: u16, year: Option<u16>) -> String {
     let names = match code() {
         "sv" => "jan feb mars apr maj juni juli aug sep okt nov dec",
@@ -73,7 +68,6 @@ pub fn date(day: u16, month: u16, year: Option<u16>) -> String {
     year.map_or(d.clone(), |y| format!("{d}{sep}{y}"))
 }
 
-/// "5 min temu", a powyżej tygodnia data.
 pub fn ago(at: std::time::SystemTime) -> String {
     let s = std::time::SystemTime::now().duration_since(at).map_or(0, |d| d.as_secs());
     let n = |k: &'static str, v: u64| tf(k, &[v.to_string()]);
@@ -111,7 +105,6 @@ mod tests {
             }
         }
     }
-    /// Wszystkie klucze użyte w kodzie przez t("...") i tf("...").
     fn used() -> Vec<String> {
         let mut s = String::new();
         sources(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")), &mut s);
